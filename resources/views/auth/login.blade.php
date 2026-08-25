@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - SIMPETA Wilkerstat</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    {{-- Insert your favicon link here --}}
+    <link rel="icon" href="/Logo SIMPETA.ico" type="image/x-icon">
 </head>
 <body class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-200 via-indigo-100 to-pink-200">
 
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-8 text-center">
-        <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-orange-400 to-blue-500 rounded-xl"></div>
+        {{-- <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-orange-400 to-blue-500 rounded-xl"></div> --}}
+        <img src="{{ asset('images/Logo SIMPETA Full.png') }}" alt="Logo SIMPETA" class="w-full h-full object-contain">
 
-        <h1 class="text-2xl font-extrabold text-indigo-700">SIMPETA WILKERSTAT</h1>
+        {{-- <h1 class="text-2xl font-extrabold text-indigo-700">SIMPETA WILKERSTAT</h1> --}}
         <p class="text-sm text-gray-500 mt-1 mb-6">
             Sistem Informasi Manajemen Peta Wilkerstat<br>BPS Kabupaten Sorong Selatan
         </p>

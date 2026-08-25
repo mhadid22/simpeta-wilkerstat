@@ -6,6 +6,8 @@
     <title>@yield('title', 'Beranda') - SIMPETA Wilkerstat</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    {{-- Insert your favicon link here --}}
+    <link rel="icon" href="/Logo SIMPETA.ico" type="image/x-icon">
     @stack('styles')
 </head>
 <body class="bg-gray-100 font-sans" x-data="{ sidebarOpen: true }">
@@ -16,7 +18,8 @@
         <aside :class="sidebarOpen ? 'w-64' : 'w-0 md:w-20'"
                class="bg-slate-900 text-slate-200 flex-shrink-0 transition-all duration-200 overflow-hidden">
             <div class="flex items-center gap-2 px-5 py-4 border-b border-slate-800">
-                <div class="w-8 h-8 bg-gradient-to-br from-orange-400 to-blue-500 rounded"></div>
+                {{-- <div class="w-8 h-8 bg-gradient-to-br from-orange-400 to-blue-500 rounded"></div> --}}
+                <img src="{{ asset('images/Logo SIMPETA.png') }}" alt="Logo SIMPETA" class="w-8 h-8 object-contain">
                 <span x-show="sidebarOpen" class="font-bold text-lg whitespace-nowrap">SIMPETA Wilkerstat</span>
             </div>
 
