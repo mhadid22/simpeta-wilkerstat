@@ -3,38 +3,30 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Buat administrator pertama. Pengguna lain ditambahkan lewat halaman Pengaturan.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $admin = config('simpeta.admin');
 
-        // User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        // Akun yang sudah ada tidak diubah
+        if (User::where('username', $admin['username'])->exists()) {
+            return;
+        }
 
-        User::create([
-            'name' => 'Administrator',
-            'email' => 'admin@bps.go.id',
-            'role' => 'administrator',
-            'password' => Hash::make('admin'),
-        ]);
+        if (strlen((string) $admin['password']) < 12 || $admin['password'] === $admin['username']) {
+            throw new RuntimeException('Isi SIMPETA_ADMIN_PASSWORD di .env (minimal 12 karakter) sebelum menjalankan seeder.');
+        }
 
-        User::create([
-            'name' => 'Operator',
-            'email' => 'operator@bps.go.id',
-            'role' => 'operator',
-            'password' => Hash::make('operator'),
-        ]);
+        User::create($admin + ['role' => 'administrator']);
     }
 }

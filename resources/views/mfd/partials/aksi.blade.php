@@ -1,6 +1,6 @@
 <div class="flex gap-2">
     <button type="button" class="text-xs text-blue-600 hover:underline"
-            onclick="alert('Buka form edit untuk MFD ID {{ $mfd->id }} (implementasikan modal edit sesuai kebutuhan)')">
+            onclick="window.dispatchEvent(new CustomEvent('mfd-ubah', { detail: {{ $mfd->id }} }))">
         Ubah
     </button>
     <form method="POST" action="{{ route('mfd.destroy', $mfd) }}" onsubmit="return confirm('Hapus data ini?')">

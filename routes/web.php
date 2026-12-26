@@ -37,6 +37,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [PetaWilkerstatController::class, 'store'])
             ->middleware('role:administrator')->name('store');
         Route::get('/{peta}/unduh', [PetaWilkerstatController::class, 'download'])->name('download');
+        Route::get('/{peta}/lihat', [PetaWilkerstatController::class, 'lihat'])->name('lihat');
+        Route::get('/{peta}/thumbnail', [PetaWilkerstatController::class, 'thumbnail'])->name('thumbnail');
         Route::delete('/{peta}', [PetaWilkerstatController::class, 'destroy'])
             ->middleware('role:administrator')->name('destroy');
     });
@@ -47,6 +49,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/data', [MasterFileDesaController::class, 'data'])->name('data'); // ajax datatable
         Route::post('/', [MasterFileDesaController::class, 'store'])
             ->middleware('role:administrator')->name('store');
+        Route::get('/{mfd}', [MasterFileDesaController::class, 'show'])
+            ->middleware('role:administrator')->name('show');
         Route::put('/{mfd}', [MasterFileDesaController::class, 'update'])
             ->middleware('role:administrator')->name('update');
         Route::delete('/{mfd}', [MasterFileDesaController::class, 'destroy'])

@@ -18,18 +18,33 @@ class StoreMasterFileDesaRequest extends FormRequest
 
         return [
             'wilayah_id' => ['required', 'exists:wilayahs,id'],
-            'kode_desa'  => [
-                'required', 'string', 'max:20',
-                Rule::unique('master_file_desas', 'kode_desa')
+            'iddesa'     => [
+                'required', 'string', 'max:15',
+                Rule::unique('master_file_desas', 'iddesa')
                     ->where('tahun', $this->tahun)
                     ->where('semester', $this->semester)
                     ->ignore($mfdId),
             ],
-            'nama_desa'  => ['required', 'string', 'max:150'],
-            'jumlah_sls' => ['required', 'integer', 'min:0'],
-            'jumlah_kk'  => ['required', 'integer', 'min:0'],
+            'kdkab'      => ['required', 'integer'],
+            'nmkab'      => ['required', 'string', 'max:100'],
+            'kdkec'      => ['required', 'integer'],
+            'nmkec'      => ['required', 'string', 'max:100'],
+            'kddesa'     => ['required', 'integer'],
+            'nmdesa'     => ['required', 'string', 'max:150'],
+            'klas'       => ['nullable', 'integer'],
+            'jml_sls'    => ['required', 'integer', 'min:0'],
+            'jml_subsls' => ['required', 'integer', 'min:0'],
+            'jml_nonsls' => ['nullable', 'integer', 'min:0'],
+            'jml_bs'     => ['nullable', 'integer', 'min:0'],
             'tahun'      => ['required', 'digits:4'],
             'semester'   => ['required', 'in:1,2'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'iddesa.unique' => 'Kode desa ini sudah ada pada tahun dan semester tersebut.',
         ];
     }
 }

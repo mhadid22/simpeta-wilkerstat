@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('username', 50)->unique(); // diambil otomatis dari email sebelum tanda @
             $table->string('nip', 20)->nullable()->unique();
             $table->string('email')->unique();
             $table->string('jabatan')->nullable();

@@ -7,8 +7,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PetaWilkerstat extends Model
 {
+    /** Disk privat (storage/app/private): file hanya keluar lewat route yang memeriksa akses. */
+    public const DISK = 'local';
+
     protected $fillable = [
         'wilayah_id',
+        'master_sub_sls_id',
+        'idsubsls',
         'nama_kegiatan',
         'nama_file',
         'path_file',
@@ -23,6 +28,11 @@ class PetaWilkerstat extends Model
         return $this->belongsTo(Wilayah::class);
     }
 
+    public function masterSubSls(): BelongsTo
+    {
+        return $this->belongsTo(MasterSubSls::class);
+    }
+
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
@@ -30,6 +40,11 @@ class PetaWilkerstat extends Model
 
     public function getUrlAttribute(): string
     {
-        return asset('storage/' . $this->path_file);
+        return route('peta.lihat', $this);
+    }
+
+    public function getThumbUrlAttribute(): string
+    {
+        return route('peta.thumbnail', $this);
     }
 }

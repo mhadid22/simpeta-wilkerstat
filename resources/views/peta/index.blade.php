@@ -2,7 +2,7 @@
 @section('title', 'Peta Wilkerstat')
 
 @section('content')
-<div x-data="{ modalOpen: false, modalSrc: '', modalTitle: '', uploadOpen: false }">
+<div x-data="{ modalOpen: false, modalSrc: '', modalTitle: '', modalPdf: false, uploadOpen: false }">
 
     {{-- Header: dropdown wilayah + tombol aksi --}}
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
@@ -38,10 +38,21 @@
         @forelse ($petaList as $peta)
             <div class="bg-white rounded-xl shadow overflow-hidden">
                 <button type="button" class="w-full block"
-                        @click="modalOpen = true; modalSrc = '{{ $peta->url }}'; modalTitle = '{{ $peta->wilayah->nama_wilayah }} - {{ $peta->nama_kegiatan }}'">
-                    <img src="{{ $peta->jenis_file === 'pdf' ? asset('images/pdf-thumbnail.png') : $peta->url }}"
-                         alt="{{ $peta->nama_file }}"
-                         class="w-full h-48 object-cover hover:scale-105 transition duration-300">
+                        data-src="{{ $peta->url }}"
+                        data-judul="{{ $peta->wilayah->nama_wilayah }} - {{ $peta->nama_kegiatan ?? 'Umum' }}"
+                        data-pdf="{{ $peta->jenis_file === 'pdf' ? '1' : '' }}"
+                        @click="modalSrc = $el.dataset.src; modalTitle = $el.dataset.judul; modalPdf = !!$el.dataset.pdf; modalOpen = true">
+                    @if ($peta->jenis_file === 'pdf')
+                        <span class="flex flex-col items-center justify-center w-full h-48 bg-red-50 text-red-600">
+                            <span class="text-3xl font-bold">PDF</span>
+                            <span class="text-xs mt-1 px-4 max-w-full truncate">{{ $peta->nama_file }}</span>
+                        </span>
+                    @else
+                        <img src="{{ $peta->thumb_url }}"
+                             loading="lazy" decoding="async"
+                             alt="{{ $peta->nama_file }}"
+                             class="w-full h-48 object-cover hover:scale-105 transition duration-300">
+                    @endif
                 </button>
                 <div class="p-4">
                     <p class="font-semibold text-gray-800 text-sm">{{ $peta->wilayah->nama_wilayah }}</p>
@@ -79,7 +90,12 @@
                 <h3 class="font-semibold text-gray-800" x-text="modalTitle"></h3>
                 <button @click="modalOpen = false" class="text-gray-400 hover:text-gray-700 text-xl">&times;</button>
             </div>
-            <img :src="modalSrc" class="w-full max-h-[75vh] object-contain rounded-lg">
+            <template x-if="modalOpen && !modalPdf">
+                <img :src="modalSrc" :alt="modalTitle" class="w-full max-h-[75vh] object-contain rounded-lg">
+            </template>
+            <template x-if="modalOpen && modalPdf">
+                <iframe :src="modalSrc" :title="modalTitle" class="w-full h-[75vh] rounded-lg border"></iframe>
+            </template>
         </div>
     </div>
 

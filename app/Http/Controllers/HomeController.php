@@ -25,7 +25,7 @@ class HomeController extends Controller
         ];
 
         // Peta yang terakhir diunggah, sebagai info "apa yang baru" di beranda
-        $petaTerbaru = PetaWilkerstat::with('wilayah', 'uploader')
+        $petaTerbaru = PetaWilkerstat::with('wilayah:id,nama_wilayah', 'uploader:id,name')
             ->latest()
             ->limit(5)
             ->get();
