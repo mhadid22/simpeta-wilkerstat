@@ -336,7 +336,7 @@ class AtlasTest extends TestCase
             $pesan, $this->periksa($f)->assertUnprocessable()->json('message'));
 
         $tolak(UploadedFile::fake()->createWithContent('a.csv', 'idsubsls'), '.xlsx');
-        $tolak(UploadedFile::fake()->createWithContent('a.xlsx', 'bukan excel'), 'tidak bisa dibaca');
+        $tolak(UploadedFile::fake()->createWithContent('a.xlsx', 'bukan excel'), 'tidak dapat dibaca');
         $tolak(UploadedFile::fake()->create('a.xlsx', 1025), 'maksimal');
         $tolak($this->excel([self::A], 'kode'), 'tidak ditemukan');
         $tolak($this->excel([]), 'Belum ada kode');
@@ -406,7 +406,7 @@ class AtlasTest extends TestCase
 
         foreach ([
             'home' => 'Beranda', 'peta.index' => 'Peta Wilkerstat', 'mfd.index' => 'Master File Desa',
-            'profile.index' => 'Profil', 'pengaturan.index' => 'Pengaturan',
+            'subsls.index' => 'Master SubSLS', 'profile.index' => 'Profil', 'pengaturan.index' => 'Pengaturan',
         ] as $rute => $judul) {
             $this->get(route($rute))->assertOk()
                 ->assertSee("<title>ATLAS - {$judul}</title>", false)
@@ -418,10 +418,14 @@ class AtlasTest extends TestCase
 
     public function test_beranda_menghitung_subsls_yang_sudah_berpeta(): void
     {
-        $this->buatPeta(self::A, 2026);
         $this->masuk('viewer');
+        $angka = fn () => array_values($this->get(route('home'))->assertOk()->assertDontSee('Fitur Utama')->viewData('stats'));
 
-        $stats = $this->get(route('home'))->assertOk()->viewData('stats');
-        $this->assertSame([4, 5], [$stats['subsls_berpeta'], $stats['total_subsls']]);
+        $this->assertSame([2, 3, 5, 4, 4, 80.0], $angka());
+
+        // Setelah periode baru masuk, semua angka hanya menghitung periode itu
+        $this->buatPeta(self::A, 2026);
+        $this->buatSubSls(self::B, 2026);
+        $this->assertSame([1, 1, 2, 1, 1, 50.0], $angka());
     }
 }

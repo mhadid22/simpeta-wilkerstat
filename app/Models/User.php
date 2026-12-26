@@ -49,11 +49,6 @@ class User extends Authenticatable
         return $this->belongsTo(Wilayah::class);
     }
 
-    public function sampelKegiatans(): HasMany
-    {
-        return $this->hasMany(SampelKegiatan::class);
-    }
-
     public function petaDiunggah(): HasMany
     {
         return $this->hasMany(PetaWilkerstat::class, 'uploaded_by');

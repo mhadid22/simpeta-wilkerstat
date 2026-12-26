@@ -35,11 +35,6 @@ class Wilayah extends Model
         return $this->hasMany(PetaWilkerstat::class);
     }
 
-    public function sampelKegiatans(): HasMany
-    {
-        return $this->hasMany(SampelKegiatan::class);
-    }
-
     /**
      * Nama lengkap wilayah beserta induknya, misal:
      * "Desa Wayer > Kec. Wayer > Kab. Sorong Selatan"

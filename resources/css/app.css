@@ -2,6 +2,70 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
+/* Mode gelap mengikuti kelas di <html> (partials/tema.blade.php), bukan langsung pengaturan sistem */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Token warna: view memakai nama peran (bg-permukaan, text-teks-2), nilainya berganti per mode.
+   Palet dari brand ATLAS: navy #123B63, hijau #25834A, amber #F2A51A, latar gelap #0B223B. */
+:root {
+    color-scheme: light;
+    --latar: #f4f6f8;
+    --permukaan: #ffffff;
+    --permukaan-2: #eef2f6;
+    --garis: #d9e1ea;
+    --teks: #1b2a3a;
+    --teks-2: #4d5c6e;
+    --aksen: #123b63;
+    --aksen-kuat: #0d2c4b;
+    --tautan: #1b5e9e;
+    --sukses: #1c6b3b;
+    --sukses-latar: #e6f4ec;
+    --bahaya: #b42318;
+    --bahaya-latar: #fdeceb;
+    --peringatan: #855000;
+    --peringatan-latar: #fff3d9;
+}
+
+:root.dark {
+    color-scheme: dark;
+    --latar: #071829;
+    --permukaan: #0b223b;
+    --permukaan-2: #12304f;
+    --garis: #27486b;
+    --teks: #e6edf5;
+    --teks-2: #a9bacb;
+    --aksen: #2a68a5;
+    --aksen-kuat: #225788;
+    --tautan: #8cc2f5;
+    --sukses: #6ddc9a;
+    --sukses-latar: #0d3625;
+    --bahaya: #ff9d92;
+    --bahaya-latar: #421a1c;
+    --peringatan: #f7c463;
+    --peringatan-latar: #3b2b0c;
+}
+
+@theme inline {
+    --color-latar: var(--latar);
+    --color-permukaan: var(--permukaan);
+    --color-permukaan-2: var(--permukaan-2);
+    --color-garis: var(--garis);
+    --color-teks: var(--teks);
+    --color-teks-2: var(--teks-2);
+    --color-aksen: var(--aksen);
+    --color-aksen-kuat: var(--aksen-kuat);
+    --color-tautan: var(--tautan);
+    --color-sukses: var(--sukses);
+    --color-sukses-latar: var(--sukses-latar);
+    --color-bahaya: var(--bahaya);
+    --color-bahaya-latar: var(--bahaya-latar);
+    --color-peringatan: var(--peringatan);
+    --color-peringatan-latar: var(--peringatan-latar);
+    --color-navy: #0b223b;
+    --color-hijau: #1f7340;
+    --color-hijau-kuat: #185a32;
+}
+
 [x-cloak] {
     display: none !important;
 }
@@ -13,7 +77,7 @@
     ::after,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: var(--garis);
     }
 
     button:not(:disabled),
@@ -22,10 +86,19 @@
     }
 
     select {
-        background-color: var(--color-white);
+        background-color: var(--permukaan);
     }
 
     input::placeholder {
-        color: var(--color-gray-400);
+        color: var(--teks-2);
+        opacity: 1;
     }
+}
+
+/* DataTables sudah punya gaya untuk html.dark; ini hanya menyamakan warna isiannya */
+html:root:root .dataTables_wrapper .dataTables_filter input,
+html:root:root .dataTables_wrapper .dataTables_length select {
+    background-color: var(--permukaan);
+    border-color: var(--garis);
+    border-radius: 0.5rem;
 }

@@ -4,9 +4,12 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BatchPetaController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MasterFileDesaController;
+use App\Http\Controllers\MasterSubSlsController;
 use App\Http\Controllers\PengaturanController;
 use App\Http\Controllers\PetaWilkerstatController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\UnggahMasterController;
+use App\Support\ImportMaster;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,18 +54,30 @@ Route::middleware('auth')->group(function () {
             ->middleware('role:administrator')->name('destroy');
     });
 
-    // Master File Desa - semua role bisa lihat, tambah/ubah/hapus khusus admin
+    // Master File Desa & Master SubSLS - semua role bisa lihat, unggah dan ubah khusus admin
     Route::prefix('master-file-desa')->name('mfd.')->group(function () {
         Route::get('/', [MasterFileDesaController::class, 'index'])->name('index');
         Route::get('/data', [MasterFileDesaController::class, 'data'])->name('data'); // ajax datatable
-        Route::post('/', [MasterFileDesaController::class, 'store'])
-            ->middleware('role:administrator')->name('store');
-        Route::get('/{mfd}', [MasterFileDesaController::class, 'show'])
-            ->middleware('role:administrator')->name('show');
-        Route::put('/{mfd}', [MasterFileDesaController::class, 'update'])
-            ->middleware('role:administrator')->name('update');
-        Route::delete('/{mfd}', [MasterFileDesaController::class, 'destroy'])
-            ->middleware('role:administrator')->name('destroy');
+
+        Route::middleware('role:administrator')->group(function () {
+            Route::post('/unggah/periksa', [UnggahMasterController::class, 'periksa'])
+                ->defaults('jenis', ImportMaster::MFD)->name('unggah.periksa');
+            Route::post('/unggah/terapkan', [UnggahMasterController::class, 'terapkan'])
+                ->defaults('jenis', ImportMaster::MFD)->name('unggah.terapkan');
+        });
+    });
+
+    Route::prefix('master-subsls')->name('subsls.')->group(function () {
+        Route::get('/', [MasterSubSlsController::class, 'index'])->name('index');
+        Route::get('/data', [MasterSubSlsController::class, 'data'])->name('data');
+
+        Route::middleware('role:administrator')->group(function () {
+            Route::post('/unggah/periksa', [UnggahMasterController::class, 'periksa'])
+                ->defaults('jenis', ImportMaster::SUBSLS)->name('unggah.periksa');
+            Route::post('/unggah/terapkan', [UnggahMasterController::class, 'terapkan'])
+                ->defaults('jenis', ImportMaster::SUBSLS)->name('unggah.terapkan');
+            Route::patch('/{subsls}', [MasterSubSlsController::class, 'update'])->name('update');
+        });
     });
 
     // Profil pengguna yang sedang login
