@@ -50,20 +50,6 @@ class OptimasiTest extends TestCase
         return route('mfd.data', ['draw' => 1, 'start' => 0, 'length' => 10, 'tahun' => 2025, 'semester' => '2']);
     }
 
-    public function test_data_mfd_menghitung_agregat_tanpa_membocorkan_subsls(): void
-    {
-        $this->buatDesa('9203010001', [10, 15]);
-        $this->buatDesa('9203010002', []);
-
-        $response = $this->actingAs(User::factory()->create())->getJson($this->dataUrl())->assertOk();
-
-        $response->assertJsonPath('data.0.jumlah_subsls', 2)
-            ->assertJsonPath('data.0.total_kk', 25)
-            ->assertJsonPath('data.0.aksi', '')
-            ->assertJsonPath('data.1.total_kk', 0)
-            ->assertDontSee('NAMA RAHASIA');
-    }
-
     public function test_pencarian_mfd_tidak_bisa_memanggil_method_model(): void
     {
         $this->buatDesa('9203010001', [10]);
@@ -72,7 +58,7 @@ class OptimasiTest extends TestCase
 
         // GHSA-qrxh-g29w-pchr: path relasi dari klien dulu dijalankan sebagai method model
         $this->actingAs(User::factory()->create())->getJson($this->dataUrl().'&'.http_build_query([
-            'columns' => [$kolom('nmdesa'), $kolom('subSls.truncate.id')],
+            'columns' => [$kolom('desa'), $kolom('subSls.truncate.id')],
             'search' => ['value' => 'Desa', 'regex' => 'false'],
         ]));
 
@@ -190,24 +176,6 @@ class OptimasiTest extends TestCase
         $this->assertSame("peta-wilkerstat/2025_2/{$nama}", PetaWilkerstat::sole()->path_file);
         $disk->assertMissing("peta-wilkerstat/{$nama}");
         $disk->assertExists("peta-wilkerstat/2025_2/{$nama}");
-    }
-
-    public function test_admin_dapat_mengubah_mfd(): void
-    {
-        $mfd = $this->buatDesa('9203010001', [10]);
-        $admin = User::factory()->create(['role' => 'administrator']);
-
-        $this->actingAs(User::factory()->create())->getJson(route('mfd.show', $mfd))->assertForbidden();
-
-        $isi = $this->actingAs($admin)->getJson(route('mfd.show', $mfd))->assertOk()->json();
-        $this->put(route('mfd.update', $mfd), ['nmdesa' => 'NAMA BARU'] + $isi)->assertSessionHasNoErrors();
-        $this->assertSame('NAMA BARU', $mfd->refresh()->nmdesa);
-        $this->assertSame($admin->id, $mfd->updated_by);
-
-        // Validasi gagal: halaman menampilkan pesan dan isian sebelumnya
-        $this->from(route('mfd.index'))->followingRedirects()
-            ->put(route('mfd.update', $mfd), ['nmdesa' => '', 'nmkec' => 'ISIAN LAMA', '_mfd_id' => $mfd->id] + $isi)
-            ->assertSee('nmdesa')->assertSee('ISIAN LAMA');
     }
 
     public function test_mfd_membuka_semester_terbaru_yang_ada_datanya(): void

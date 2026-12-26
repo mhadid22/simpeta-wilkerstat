@@ -45,15 +45,4 @@ class MasterFileDesa extends Model
     {
         return $this->hasMany(MasterSubSls::class);
     }
-
-    /**
-     * Total jumlah KK dihitung dari seluruh SubSLS di bawah desa ini
-     * (MFD sendiri tidak punya kolom jumlah KK, datanya ada di level SubSLS).
-     */
-    public function getTotalKkAttribute(): int
-    {
-        return $this->relationLoaded('subSls')
-            ? $this->subSls->sum('jumlah_kk')
-            : $this->subSls()->sum('jumlah_kk');
-    }
 }

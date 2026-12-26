@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>ATLAS — Arsip Terpadu Layout dan Aktualisasi Spasial</title>
+  <rect width="512" height="512" rx="92" fill="#0B223B"/>
+  <path d="M92 390 L218 105 Q228 82 250 82 L292 82 Q314 82 324 105 L438 390 L354 390 L276 196 L180 390 Z" fill="#FFFFFF"/>
+  <path d="M72 302 C130 350 340 334 438 204 C468 165 438 122 370 116" fill="none" stroke="#35B86B" stroke-width="25" stroke-linecap="round"/>
+  <path d="M180 347 L256 310 L333 347 L256 386 Z" fill="#35B86B" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M194 390 L256 421 L318 390" fill="none" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M206 423 L256 448 L306 423" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M256 128 C218 128 190 157 190 193 C190 244 256 294 256 294 C256 294 322 244 322 193 C322 157 294 128 256 128 Z" fill="#F2A51A" stroke="#FFFFFF" stroke-width="11"/>
+  <circle cx="256" cy="192" r="23" fill="#FFFFFF"/>
+</svg>

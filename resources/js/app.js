@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import './tema.js';
 
 window.Alpine = Alpine;
 

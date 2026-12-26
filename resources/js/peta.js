@@ -33,10 +33,10 @@ window.Alpine.data('batchPeta', () => ({
         ['duplikat', 'Duplikat'],
     ],
     status: {
-        siap: { label: 'Siap diunduh', warna: 'text-emerald-700' },
-        belum: { label: 'Peta belum tersedia', warna: 'text-amber-700' },
-        invalid: { label: 'Kode tidak valid', warna: 'text-red-700' },
-        duplikat: { label: 'Duplikat', warna: 'text-gray-500' },
+        siap: { label: 'Siap diunduh', warna: 'text-sukses' },
+        belum: { label: 'Peta belum tersedia', warna: 'text-peringatan' },
+        invalid: { label: 'Kode tidak valid', warna: 'text-bahaya' },
+        duplikat: { label: 'Duplikat', warna: 'text-teks-2' },
     },
 
     buka() {

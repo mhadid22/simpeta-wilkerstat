@@ -2,17 +2,14 @@
 
 namespace App\Console\Commands;
 
-use App\Models\MasterFileDesa;
 use App\Models\MasterSubSls;
 use App\Models\PetaWilkerstat;
-use App\Models\SatuanKerja;
-use App\Models\Wilayah;
+use App\Support\ImportMaster;
 use App\Support\PetaThumbnail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class ImportWilkerstatData extends Command
 {
@@ -26,7 +23,8 @@ class ImportWilkerstatData extends Command
         {--mfd=database/imports/mfd_25_2_9203.xlsx : Path file Excel Master File Desa}
         {--subsls=database/imports/msubsls_25_2_9203.xlsx : Path file Excel Master SubSLS}
         {--peta=database/imports/peta : Folder berisi file JPG peta wilkerstat}
-        {--periode= : Periode peta, contoh 2026_1 (bawaan: periode terbaru tiap SubSLS)}';
+        {--periode= : Periode peta, contoh 2026_1 (bawaan: periode terbaru tiap SubSLS)}
+        {--hapus : Hapus MFD dan SubSLS periode itu yang tidak ada di file}';
 
     protected $description = 'Import data Master File Desa, Master SubSLS, dan peta JPG wilkerstat dari file BPS';
 
@@ -40,8 +38,8 @@ class ImportWilkerstatData extends Command
 
         // Satu transaksi: jauh lebih sedikit commit, dan data tidak setengah masuk bila gagal
         DB::transaction(function () {
-            $this->importMasterFileDesa(base_path($this->option('mfd')));
-            $this->importMasterSubSls(base_path($this->option('subsls')));
+            $this->importMaster(ImportMaster::MFD, base_path($this->option('mfd')));
+            $this->importMaster(ImportMaster::SUBSLS, base_path($this->option('subsls')));
         });
 
         $this->importPeta(base_path($this->option('peta')));
@@ -51,165 +49,40 @@ class ImportWilkerstatData extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Baca file Excel menjadi array asosiatif per baris (baris pertama = header).
-     */
-    protected function readSheet(string $path): array
+    protected function importMaster(string $jenis, string $path): void
     {
-        $spreadsheet = IOFactory::load($path);
-        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, false, false); // nilai mentah: angka tetap angka
+        $label = $jenis === ImportMaster::MFD ? 'Master File Desa' : 'Master SubSLS';
+        $satuan = $jenis === ImportMaster::MFD ? 'desa' : 'SubSLS';
 
-        // Lepas referensi melingkar PhpSpreadsheet supaya memorinya bisa dibebaskan
-        $spreadsheet->disconnectWorksheets();
-        unset($spreadsheet);
-
-        $header = array_map('trim', array_shift($rows));
-
-        return array_map(fn ($row) => array_combine($header, $row), $rows);
-    }
-
-    protected function importMasterFileDesa(string $path): void
-    {
         if (! file_exists($path)) {
-            $this->warn("File MFD tidak ditemukan: {$path}");
+            $this->warn("File {$label} tidak ditemukan: {$path}");
+
             return;
         }
 
-        $rows = $this->readSheet($path);
-        $this->info('Mengimpor Master File Desa: ' . count($rows) . ' baris...');
+        $baris = ImportMaster::baca($path)['baris'];
+        $this->info("Mengimpor {$label}: ".count($baris).' baris...');
+        ['periode' => $periode, 'ditolak' => $ditolak] = ImportMaster::susun($jenis, $baris);
 
-        // Pastikan satuan kerja BPS Kab. Sorong Selatan tersedia
-        $satuanKerja = SatuanKerja::firstOrCreate(
-            ['kode_satker' => '9203'],
-            ['nama_satker' => 'BPS Kabupaten Sorong Selatan']
-        );
-
-        $bar = $this->output->createProgressBar(count($rows));
-
-        foreach ($rows as $row) {
-            [$tahun, $semester] = $this->parsePeriode((string) $row['semester']);
-
-            $iddesa = (string) $row['iddesa'];
-            $kodeProv = substr($iddesa, 0, 2);
-            $kodeKab = substr($iddesa, 0, 4); // prov(2)+kab(2)
-            $kodeKec = substr($iddesa, 0, 7); // + kec(3)
-
-            $wilayahProv = Wilayah::firstOrCreate(
-                ['kode_wilayah' => $kodeProv],
-                ['nama_wilayah' => $row['nmprov'], 'level' => 'provinsi']
-            );
-
-            // updateOrCreate: kabupaten dari import versi lama belum punya induk provinsi
-            $wilayahKab = Wilayah::updateOrCreate(
-                ['kode_wilayah' => $kodeKab],
-                ['nama_wilayah' => $row['nmkab'], 'level' => 'kabupaten', 'parent_id' => $wilayahProv->id]
-            );
-
-            $wilayahKec = Wilayah::firstOrCreate(
-                ['kode_wilayah' => $kodeKec],
-                ['nama_wilayah' => $row['nmkec'], 'level' => 'kecamatan', 'parent_id' => $wilayahKab->id]
-            );
-
-            $wilayahDesa = Wilayah::updateOrCreate(
-                ['kode_wilayah' => $iddesa],
-                ['nama_wilayah' => $row['nmdesa'], 'level' => 'desa', 'parent_id' => $wilayahKec->id]
-            );
-
-            MasterFileDesa::updateOrCreate(
-                ['iddesa' => $iddesa, 'tahun' => $tahun, 'semester' => $semester],
-                [
-                    'wilayah_id'  => $wilayahDesa->id,
-                    'kdkab'       => $row['kdkab'],
-                    'nmkab'       => $row['nmkab'],
-                    'kdkec'       => $row['kdkec'],
-                    'nmkec'       => $row['nmkec'],
-                    'kddesa'      => $row['kddesa'],
-                    'nmdesa'      => $row['nmdesa'],
-                    'klas'        => $row['klas'] ?? null,
-                    'status_desa' => $row['status_desa'] ?? null,
-                    'status_pem'  => $row['status_pem'] ?? null,
-                    'latitude'    => $row['latitude'] ?? null,
-                    'longitude'   => $row['longitude'] ?? null,
-                    'jml_subsls'  => $row['jml_subsls'] ?? 0,
-                    'jml_sls'     => $row['jml_sls'] ?? 0,
-                    'jml_nonsls'  => $row['jml_nonsls'] ?? 0,
-                    'jml_bs'      => $row['jml_bs'] ?? null,
-                    'updated_by'  => null,
-                ]
-            );
-
-            $bar->advance();
+        foreach ($ditolak as $d) {
+            $this->warn("  Lewati {$satuan} {$d['kode']} (baris {$d['baris']}): {$d['alasan']}.");
         }
 
-        $bar->finish();
-        $this->newLine();
-        unset($satuanKerja);
-    }
+        foreach ($periode as $kunci => $isi) {
+            [$tahun, $semester] = ImportMaster::pecah($kunci);
+            $r = ImportMaster::ringkas($jenis, $tahun, $semester, $isi);
+            // Baris yang ditolak tampak seperti tidak ada di file, jadi jangan menghapus apa pun
+            $hapus = $this->option('hapus') && ! $ditolak;
 
-    protected function importMasterSubSls(string $path): void
-    {
-        if (! file_exists($path)) {
-            $this->warn("File Master SubSLS tidak ditemukan: {$path}");
-            return;
-        }
+            ImportMaster::terapkan($jenis, $tahun, $semester, $isi, $hapus);
+            $this->line("  {$tahun} Semester {$semester}: {$r['baru']} baru, {$r['berubah']} berubah, {$r['tetap']} tetap, ".($hapus ? $r['hapus'] : 0).' dihapus.');
 
-        $rows = $this->readSheet($path);
-        $this->info('Mengimpor Master SubSLS: ' . count($rows) . ' baris...');
-
-        $bar = $this->output->createProgressBar(count($rows));
-        $mfdPerPeriode = []; // "tahun_semester" => [iddesa => id]
-
-        foreach ($rows as $row) {
-            // Excel hanya menyimpan 15 digit angka, jadi digit ke-16 pada sel Number tidak bisa dipercaya
-            if (! is_string($row['idsubsls']) || ! preg_match('/^\d{16}$/D', $row['idsubsls'])) {
-                $this->warn("  Lewati SubSLS {$row['idsubsls']}: kode harus 16 digit dan selnya berformat Text.");
-                $bar->advance();
-                continue;
+            if ($r['hapus'] && ! $hapus) {
+                $this->warn("  {$r['hapus']} baris di database tidak ada di file dan dibiarkan. ".($ditolak
+                    ? 'Perbaiki dulu baris yang dilewati, lalu gunakan --hapus.'
+                    : 'Gunakan --hapus untuk menghapusnya.'));
             }
-
-            $idsubsls = $row['idsubsls'];
-            [$tahun, $semester] = $this->parsePeriode((string) $row['semester']);
-
-            // idsubsls 16 digit, iddesa adalah 10 digit pertamanya
-            $iddesa = substr($idsubsls, 0, 10);
-
-            $mfdPerPeriode["{$tahun}_{$semester}"] ??= MasterFileDesa::where('tahun', $tahun)
-                ->where('semester', $semester)
-                ->pluck('id', 'iddesa');
-
-            $mfdId = $mfdPerPeriode["{$tahun}_{$semester}"][$iddesa] ?? null;
-
-            if (! $mfdId) {
-                $this->warn("  Lewati SubSLS {$idsubsls}: MFD induk ({$iddesa}, {$tahun}/{$semester}) belum ada. Import MFD dulu.");
-                $bar->advance();
-                continue;
-            }
-
-            MasterSubSls::updateOrCreate(
-                ['idsubsls' => $idsubsls, 'master_file_desa_id' => $mfdId],
-                [
-                    'nmsls'         => $row['nmsls'] ?? '',
-                    'nama_ketua'    => $row['nama_ketua'] ?? null,
-                    'jenis'         => $row['jenis'] ?? null,
-                    'kdsls'         => $row['kdsls'] ?? null,
-                    'kdsubsls'      => $row['kdsubsls'] ?? null,
-                    'klas'          => $row['klas'] ?? null,
-                    'jumlah_kk'     => $row['jumlah_kk'] ?? 0,
-                    'jumlah_bstt'   => $row['jumlah_bstt'] ?? 0,
-                    'jumlah_bsbtt'  => $row['jumlah_bsbtt'] ?? 0,
-                    'jumlah_bsttk'  => $row['jumlah_bsttk'] ?? 0,
-                    'jumlah_bku'    => $row['jumlah_bku'] ?? 0,
-                    'jumlah_usaha'  => $row['jumlah_usaha'] ?? 0,
-                    'jumlah_muatan' => $row['jumlah_muatan'] ?? 0,
-                    'dominan'       => $row['dominan'] ?? null,
-                ]
-            );
-
-            $bar->advance();
         }
-
-        $bar->finish();
-        $this->newLine();
     }
 
     protected function importPeta(string $folder): void
@@ -239,7 +112,7 @@ class ImportWilkerstatData extends Command
             $subSls = MasterSubSls::with('masterFileDesa')
                 ->where('idsubsls', $idsubsls)
                 ->when($this->option('periode'), function ($q, $periode) {
-                    [$tahun, $semester] = $this->parsePeriode($periode);
+                    [$tahun, $semester] = ImportMaster::pecah($periode);
                     $q->whereRelation('masterFileDesa', fn ($m) => $m->where('tahun', $tahun)->where('semester', $semester));
                 })
                 ->get()
@@ -295,15 +168,5 @@ class ImportWilkerstatData extends Command
 
         $bar->finish();
         $this->newLine();
-    }
-
-    /**
-     * Ubah format semester sumber "2025_2" menjadi [tahun, semester].
-     */
-    protected function parsePeriode(string $semesterMentah): array
-    {
-        [$tahun, $semester] = explode('_', $semesterMentah);
-
-        return [(int) $tahun, $semester];
     }
 }

@@ -38,6 +38,9 @@ Nama database, akun MySQL, dan variabel `SIMPETA_ADMIN_*` tidak berubah.
 3. Jalankan `php artisan import:wilkerstat` agar provinsi terisi. Tanpa langkah ini filter wilayah kosong.
    Import menimpa data MFD periode yang sama, termasuk yang pernah diubah manual.
 
+4. Migration juga menghapus tabel `sampel_kegiatans`, yang tidak dipakai lagi. Pastikan isinya kosong
+   (`select count(*) from sampel_kegiatans`) sebelum menjalankannya.
+
 ## 2. Menjalankan test
 
 Test memakai database terpisah, `simpeta_wilkerstat_test`, yang **isinya dihapus** setiap test berjalan.
@@ -46,7 +49,32 @@ Test memakai database terpisah, `simpeta_wilkerstat_test`, yang **isinya dihapus
 php artisan test
 ```
 
-## 3. Import data nyata (MFD, Master SubSLS, dan peta JPG)
+## 3. Memperbarui MFD dan SubSLS tiap semester
+
+Administrator memperbarui data lewat menu **Master**:
+
+1. Di **Master File Desa**, klik **Unggah File MFD** dan pilih file semester baru.
+2. Periksa pratinjaunya: jumlah baris baru, berubah, dihapus, dan ditolak.
+3. Centang pernyataan, lalu klik **Terapkan**.
+4. Ulangi di **Master SubSLS** untuk file SubSLS. MFD periode yang sama harus sudah ada.
+
+Nama file menentukan periode, dengan pola `{jenis}_{tahun 2 digit}_{semester}_{kode kabupaten}.xlsx`:
+
+| File | Halaman | Periode |
+|---|---|---|
+| `mfd_26_1_9203.xlsx` | Master File Desa | 2026 Semester 1 |
+| `msubsls_26_1_9203.xlsx` | Master SubSLS | 2026 Semester 1 |
+
+- **File adalah acuan untuk periodenya.** Baris yang tidak ada di file dihapus, dan nilai yang pernah diubah
+  manual ditimpa. Periode lain tidak berubah.
+- Menghapus desa ikut menghapus SubSLS di bawahnya. Peta dan berkasnya tetap disimpan.
+- File dengan baris yang ditolak tidak bisa diterapkan, karena baris itu akan dianggap tidak ada di file.
+- Beranda selalu memakai periode terbaru, jadi kelengkapan peta mulai dari 0% sampai peta periode baru masuk.
+
+Batasnya (5 MB, 5.000 baris) dan kode kabupaten ada di `config/atlas.php`. Di Master SubSLS, administrator juga
+bisa mengubah tujuh kolom jumlah per baris.
+
+### Import lewat terminal (MFD, Master SubSLS, dan peta JPG)
 
 Data BPS berisi nama ketua SLS, jadi folder `database/imports/` **tidak disimpan di Git**. Minta filenya
 ke administrator, lalu letakkan di folder itu. Data periode 2025 Semester 2:
@@ -62,7 +90,8 @@ dari kode wilayah yang ada di data):
 php artisan import:wilkerstat
 ```
 
-Perintah ini **aman dijalankan berulang kali** (pakai `updateOrCreate`), jadi kalau
+Perintah ini memakai aturan yang sama dengan halaman unggah, dan **aman dijalankan berulang kali**. Bedanya, baris
+yang tidak ada di file dibiarkan kecuali Anda menambahkan `--hapus`. Kalau
 nanti Anda dapat file MFD/SubSLS periode baru, cukup timpa/tambahkan file di
 `database/imports/` lalu jalankan ulang, atau arahkan ke file lain:
 
@@ -136,11 +165,10 @@ wilayah BPS yang hierarkis. Ini menghindari duplikasi tabel per level wilayah.
 | Unduh satu peta atau batch | ✓ | ✓ | ✗ |
 | Unggah atau hapus peta | ✓ | ✗ | ✗ |
 
+Halaman Master bisa dilihat semua role; mengunggah file dan mengubah jumlah hanya untuk Administrator.
+
 File peta ada di disk privat dan hanya keluar lewat route yang mewajibkan login. Viewer tetap bisa menyimpan
 gambar yang tampil di browser (save as atau screenshot); pembatasan unduh tidak mencegah itu.
-
-**Tabel `sampel_kegiatans`** tidak lagi dipakai untuk membatasi akses. Pemilihan peta sesuai sampel dilakukan
-lewat template Excel. Tabelnya dipertahankan sampai ada keputusan produk.
 
 **Master File Desa & Master SubSLS** dipisah jadi 2 tabel (relasi 1-ke-banyak) karena satu
 desa punya banyak SubSLS. Filter tahun/semester di kanan atas otomatis mengambil pilihan
@@ -161,15 +189,19 @@ endpoint resminya tersedia — cukup ganti isi method `login()`, tidak perlu uba
 lain.
 
 **Tailwind, Alpine.js, jQuery, dan DataTables** dibangun lewat Vite (`resources/css/app.css`,
-`resources/js/app.js`, `mfd.js`, `peta.js`), sehingga aplikasi tidak bergantung pada CDN.
+`resources/js/app.js`, `mfd.js`, `subsls.js`, `peta.js`, `login.js`), sehingga aplikasi tidak bergantung pada CDN.
+
+**Mode terang dan gelap** memakai token warna di `resources/css/app.css` (`bg-permukaan`, `text-teks-2`, dan
+seterusnya). Pakai token itu di tampilan baru, bukan warna tetap seperti `bg-white`. Pilihan pengguna disimpan
+di `localStorage` browser.
+
+**Logo ATLAS** ada di `public/branding/atlas/`. Di `atlas-logo-dark.svg`, warna simbol disamakan dengan
+`atlas-symbol-dark.svg` karena versi aslinya tidak terbaca di latar gelap.
 
 ## 6. Saran Isi Halaman Beranda
 
-Beranda saat ini menampilkan: statistik ringkas (jumlah wilayah, peta tersimpan, data
-MFD, SubSLS yang sudah ada petanya), akses cepat ke 3 fitur utama, dan daftar peta terbaru diunggah.
+Beranda menampilkan angka periode terbaru, kelengkapan peta per kecamatan, dan daftar peta terbaru diunggah.
 Beberapa ide tambahan yang bisa dipertimbangkan sesuai peran BPS:
-- Progress entri/pemetaan per kecamatan (mirip dashboard SERUTI pada lampiran) —
-  berguna khususnya untuk role Viewer (kepala kantor) yang butuh monitoring cepat.
 - Pengumuman/linimasa kegiatan sensus/survei yang sedang berjalan (SE2026, Susenas, dst).
 
 ## 7. Struktur Tabel Ringkas
@@ -182,4 +214,3 @@ Beberapa ide tambahan yang bisa dipertimbangkan sesuai peran BPS:
 | `master_file_desas`  | Data MFD per desa, per tahun & semester — kolomnya mengikuti persis struktur export BPS (iddesa, kdkec, nmkec, jml_sls, jml_subsls, status_desa, latitude/longitude, dsb) |
 | `master_sub_sls`     | Data SubSLS, anak dari `master_file_desas` — kolomnya mengikuti persis struktur export BPS (idsubsls, nmsls, jumlah_kk, jumlah_bstt, dsb) |
 | `peta_wilkerstats`   | File peta (jpeg/pdf, disimpan di `storage/app/private`) per wilayah, tertaut opsional ke `master_sub_sls` lewat `idsubsls` agar pencocokan otomatis saat import bisa dilakukan |
-| `sampel_kegiatans`   | Penugasan sampel wilayah ke operator (saat ini tidak dipakai) |

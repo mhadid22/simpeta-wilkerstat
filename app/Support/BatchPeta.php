@@ -6,13 +6,10 @@ use App\Models\MasterSubSls;
 use App\Models\PetaWilkerstat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
-use PhpOffice\PhpSpreadsheet\Reader\Xlsx as PembacaXlsx;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use RuntimeException;
-use Throwable;
 use ZipArchive;
 
 /** Unduh banyak peta sekaligus berdasarkan daftar kode SubSLS dari file Excel. */
@@ -21,9 +18,6 @@ class BatchPeta
     private const LEMBAR = 'Daftar Peta';
 
     private const KOLOM = 'idsubsls';
-
-    /** Isi .xlsx terkompresi; batas ini mencegah file kecil mengembang sampai memori habis. */
-    private const MAKS_BYTE_TEREKSTRAK = 5 * 1024 * 1024;
 
     public static function template(): Spreadsheet
     {
@@ -129,13 +123,13 @@ class BatchPeta
         ['maks_peta' => $maksPeta, 'maks_mb' => $maksMb] = config('atlas.batch');
 
         if ($peta->count() > $maksPeta) {
-            self::tolak("Ada {$peta->count()} peta yang siap diunduh, melebihi batas {$maksPeta} peta per unduhan. Bagi daftar menjadi beberapa file.");
+            BacaExcel::tolak("Ada {$peta->count()} peta yang siap diunduh, melebihi batas {$maksPeta} peta per unduhan. Bagi daftar menjadi beberapa file.");
         }
 
         $ukuran = $peta->sum(fn ($p) => Storage::disk(PetaWilkerstat::DISK)->size($p->path_file));
 
         if ($ukuran > $maksMb * 1024 * 1024) {
-            self::tolak('Total ukuran peta '.ceil($ukuran / 1024 / 1024)." MB, melebihi batas {$maksMb} MB per unduhan. Bagi daftar menjadi beberapa file.");
+            BacaExcel::tolak('Total ukuran peta '.ceil($ukuran / 1024 / 1024)." MB, melebihi batas {$maksMb} MB per unduhan. Bagi daftar menjadi beberapa file.");
         }
 
         return $ukuran;
@@ -172,17 +166,7 @@ class BatchPeta
     /** @return list<array{baris: int, kode: string, angka: bool}> baris kosong dilewati */
     private static function bacaKode(string $path): array
     {
-        self::pastikanXlsxWajar($path);
-
-        try {
-            $pembaca = new PembacaXlsx;
-            $lembar = $pembaca->listWorksheetNames($path);
-            $pembaca->setReadDataOnly(true);
-            $pembaca->setLoadSheetsOnly(in_array(self::LEMBAR, $lembar, true) ? self::LEMBAR : $lembar[0]);
-            $sheet = $pembaca->load($path)->getActiveSheet();
-        } catch (Throwable) {
-            self::tolak('File tidak bisa dibaca. Pastikan file adalah Excel .xlsx yang tidak rusak atau terkunci kata sandi.');
-        }
+        $sheet = BacaExcel::muat($path, config('atlas.batch.maks_mb_terekstrak'), self::LEMBAR);
 
         $kolom = null;
         foreach ($sheet->getRowIterator(1, 1)->current()->getCellIterator() as $sel) {
@@ -193,7 +177,7 @@ class BatchPeta
         }
 
         if (! $kolom) {
-            self::tolak('Kolom "'.self::KOLOM.'" tidak ditemukan di baris pertama. Gunakan template yang disediakan.');
+            BacaExcel::tolak('Kolom "'.self::KOLOM.'" tidak ditemukan di baris pertama. Gunakan template yang disediakan.');
         }
 
         $isian = [];
@@ -201,7 +185,7 @@ class BatchPeta
 
         for ($i = 2, $akhir = $sheet->getHighestDataRow($kolom); $i <= $akhir; $i++) {
             $sel = $sheet->getCell($kolom.$i);
-            $nilai = $sel->isFormula() ? $sel->getOldCalculatedValue() : $sel->getValue();
+            $nilai = BacaExcel::nilai($sel);
             $kode = trim((string) $nilai);
 
             if ($kode === '') {
@@ -209,40 +193,16 @@ class BatchPeta
             }
 
             if (count($isian) >= $maksBaris) {
-                self::tolak("Daftar melebihi {$maksBaris} baris. Bagi menjadi beberapa file.");
+                BacaExcel::tolak("Daftar melebihi {$maksBaris} baris. Bagi menjadi beberapa file.");
             }
 
             $isian[] = ['baris' => $i, 'kode' => $kode, 'angka' => is_int($nilai) || is_float($nilai)];
         }
 
         if (! $isian) {
-            self::tolak('Belum ada kode peta yang diisi di kolom "'.self::KOLOM.'".');
+            BacaExcel::tolak('Belum ada kode peta yang diisi di kolom "'.self::KOLOM.'".');
         }
 
         return $isian;
-    }
-
-    private static function pastikanXlsxWajar(string $path): void
-    {
-        $zip = new ZipArchive;
-
-        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            self::tolak('File tidak bisa dibaca. Pastikan file adalah Excel .xlsx yang tidak rusak atau terkunci kata sandi.');
-        }
-
-        $total = 0;
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $total += $zip->statIndex($i)['size'];
-        }
-        $zip->close();
-
-        if ($total > self::MAKS_BYTE_TEREKSTRAK) {
-            self::tolak('Isi file Excel terlalu besar. Gunakan template dan isi kolom kode saja.');
-        }
-    }
-
-    private static function tolak(string $pesan): never
-    {
-        throw ValidationException::withMessages(['file' => $pesan]);
     }
 }
