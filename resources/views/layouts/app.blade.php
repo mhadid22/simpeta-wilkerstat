@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'Beranda') - SIMPETA Wilkerstat</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- Insert your favicon link here --}}
     <link rel="icon" href="/Logo SIMPETA.ico" type="image/x-icon">
     @stack('styles')
@@ -19,7 +18,7 @@
                class="bg-slate-900 text-slate-200 flex-shrink-0 transition-all duration-200 overflow-hidden">
             <div class="flex items-center gap-2 px-5 py-4 border-b border-slate-800">
                 {{-- <div class="w-8 h-8 bg-gradient-to-br from-orange-400 to-blue-500 rounded"></div> --}}
-                <img src="{{ asset('images/Logo SIMPETA.png') }}" alt="Logo SIMPETA" class="w-8 h-8 object-contain">
+                <img src="{{ asset('images/logo-simpeta-128.png') }}" alt="Logo SIMPETA" class="w-8 h-8 object-contain">
                 <span x-show="sidebarOpen" class="font-bold text-lg whitespace-nowrap">SIMPETA Wilkerstat</span>
             </div>
 
@@ -90,6 +89,14 @@
             @if (session('status'))
                 <div class="mx-4 mt-4 bg-green-100 border border-green-300 text-green-800 text-sm px-4 py-2 rounded-lg">
                     {{ session('status') }}
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="mx-4 mt-4 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2 rounded-lg" role="alert">
+                    @foreach ($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
                 </div>
             @endif
 

@@ -19,21 +19,25 @@ class LoginController extends Controller
     }
 
     /**
-     * Untuk versi awal menggunakan login email/password biasa.
+     * Untuk versi awal menggunakan login username/password biasa.
+     * Username diambil otomatis dari bagian sebelum '@' pada email pengguna
+     * (contoh: muh.hadid@bps.go.id -> username: muh.hadid) saat akun dibuat
+     * di halaman Pengaturan, lihat PengaturanController::store().
+     *
      * Saat SSO BPS sudah tersedia, ganti method ini menjadi redirect
      * ke endpoint OAuth SSO BPS lalu tangani callback-nya di method terpisah.
      */
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email'    => ['required', 'email'],
+            'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()
-                ->withErrors(['email' => 'Email atau kata sandi tidak sesuai.'])
-                ->onlyInput('email');
+                ->withErrors(['username' => 'Username atau kata sandi tidak sesuai.'])
+                ->onlyInput('username');
         }
 
         $request->session()->regenerate();

@@ -17,11 +17,16 @@ class MasterFileDesaController extends Controller
     {
         // Pilihan tahun & semester diambil dari data yang sudah ada,
         // berdasarkan update terakhir oleh administrator
-        $tahunOptions = MasterFileDesa::select('tahun')->distinct()->orderByDesc('tahun')->pluck('tahun');
-        $wilayahOptions = Wilayah::where('level', 'desa')->orderBy('nama_wilayah')->get();
+        $periode = MasterFileDesa::select('tahun', 'semester')->distinct()
+            ->orderByDesc('tahun')->orderByDesc('semester')->toBase()->get();
+        $tahunOptions = $periode->pluck('tahun')->unique()->values();
+        $wilayahOptions = Wilayah::where('level', 'desa')->orderBy('nama_wilayah')->get(['id', 'nama_wilayah']);
 
         $tahun = $request->integer('tahun') ?: $tahunOptions->first();
-        $semester = $request->input('semester', '2');
+        // Tanpa pilihan pengguna, pakai semester terbaru yang ada datanya
+        $semester = in_array($request->input('semester'), ['1', '2'], true)
+            ? $request->input('semester')
+            : (string) ($periode->firstWhere('tahun', $tahun)?->semester ?? '2');
 
         return view('mfd.index', compact('tahunOptions', 'wilayahOptions', 'tahun', 'semester'));
     }
@@ -31,18 +36,35 @@ class MasterFileDesaController extends Controller
      */
     public function data(Request $request): JsonResponse
     {
-        $query = MasterFileDesa::with('wilayah', 'subSls')
+        $isAdmin = $request->user()->isAdministrator();
+
+        // Jumlah SubSLS & KK dihitung di database; baris SubSLS (termasuk nama ketua)
+        // tidak perlu dimuat maupun dikirim ke browser.
+        $query = MasterFileDesa::query()
+            ->select(['id', 'iddesa', 'nmdesa', 'nmkec', 'jml_sls'])
+            ->withCount('subSls')
+            ->withSum('subSls', 'jumlah_kk')
             ->when($request->tahun, fn ($q) => $q->where('tahun', $request->tahun))
             ->when($request->semester, fn ($q) => $q->where('semester', $request->semester));
 
         return DataTables::of($query)
-            ->addColumn('jumlah_subsls', fn (MasterFileDesa $row) => $row->subSls->count())
-            ->addColumn('kecamatan', fn (MasterFileDesa $row) => $row->wilayah?->parent?->nama_wilayah ?? '-')
-            ->addColumn('aksi', function (MasterFileDesa $row) {
-                return view('mfd.partials.aksi', ['mfd' => $row])->render();
-            })
+            ->addColumn('jumlah_subsls', fn (MasterFileDesa $row) => (int) $row->sub_sls_count)
+            ->addColumn('total_kk', fn (MasterFileDesa $row) => (int) $row->sub_sls_sum_jumlah_kk)
+            ->addColumn('aksi', fn (MasterFileDesa $row) => $isAdmin
+                ? view('mfd.partials.aksi', ['mfd' => $row])->render()
+                : '')
+            ->only(['iddesa', 'nmdesa', 'nmkec', 'jml_sls', 'jumlah_subsls', 'total_kk', 'aksi'])
             ->rawColumns(['aksi'])
             ->make(true);
+    }
+
+    /** Isi form ubah (administrator). */
+    public function show(MasterFileDesa $mfd): JsonResponse
+    {
+        return response()->json($mfd->only([
+            'wilayah_id', 'iddesa', 'nmdesa', 'kdkab', 'nmkab', 'kdkec', 'nmkec', 'kddesa',
+            'klas', 'jml_sls', 'jml_subsls', 'tahun', 'semester',
+        ]));
     }
 
     public function store(StoreMasterFileDesaRequest $request): RedirectResponse

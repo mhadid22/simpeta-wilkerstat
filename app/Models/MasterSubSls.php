@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class MasterSubSls extends Model
 {
@@ -11,14 +12,30 @@ class MasterSubSls extends Model
 
     protected $fillable = [
         'master_file_desa_id',
-        'kode_sls',
-        'nama_sls',
+        'idsubsls',
+        'nmsls',
+        'nama_ketua',
+        'jenis',
+        'kdsls',
+        'kdsubsls',
+        'klas',
         'jumlah_kk',
-        'keterangan',
+        'jumlah_bstt',
+        'jumlah_bsbtt',
+        'jumlah_bsttk',
+        'jumlah_bku',
+        'jumlah_usaha',
+        'jumlah_muatan',
+        'dominan',
     ];
 
     public function masterFileDesa(): BelongsTo
     {
         return $this->belongsTo(MasterFileDesa::class);
+    }
+
+    public function petaWilkerstats(): HasMany
+    {
+        return $this->hasMany(PetaWilkerstat::class);
     }
 }

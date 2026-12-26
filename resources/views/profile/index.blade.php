@@ -7,6 +7,7 @@
     <div class="bg-white rounded-xl shadow divide-y max-w-3xl">
         @php
             $rows = [
+                'Username'     => $user->username,
                 'NIP'          => $user->nip ?? '-',
                 'Nama'         => $user->name,
                 'Email'        => $user->email,

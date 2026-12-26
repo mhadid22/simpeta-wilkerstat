@@ -12,17 +12,34 @@ return new class extends Migration
             $table->id();
             $table->foreignId('wilayah_id')
                 ->constrained('wilayahs')->cascadeOnDelete(); // wilayah level desa
-            $table->string('kode_desa', 20);
-            $table->string('nama_desa');
-            $table->unsignedInteger('jumlah_sls')->default(0);
-            $table->unsignedInteger('jumlah_kk')->default(0);
+
+            // Kolom mengikuti persis struktur export MFD dari BPS (mfd_25_2_9203.xlsx)
+            $table->string('iddesa', 15)->index(); // kode desa 10 digit, contoh: 9203010001
+            $table->unsignedTinyInteger('kdkab');
+            $table->string('nmkab');
+            $table->unsignedSmallInteger('kdkec');
+            $table->string('nmkec');
+            $table->unsignedSmallInteger('kddesa');
+            $table->string('nmdesa');
+            $table->unsignedTinyInteger('klas')->nullable();          // klasifikasi desa/kelurahan
+            $table->string('status_desa', 30)->nullable();
+            $table->string('status_pem', 30)->nullable();
+            $table->decimal('latitude', 10, 6)->nullable();
+            $table->decimal('longitude', 10, 6)->nullable();
+            $table->unsignedInteger('jml_subsls')->default(0);
+            $table->unsignedInteger('jml_sls')->default(0);
+            $table->unsignedInteger('jml_nonsls')->default(0);
+            $table->unsignedInteger('jml_bs')->nullable();
+
+            // Periode data, dipakai untuk filter tahun & semester di halaman MFD
             $table->year('tahun');
             $table->enum('semester', ['1', '2']);
+
             $table->foreignId('updated_by')->nullable()
                 ->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->unique(['kode_desa', 'tahun', 'semester']);
+            $table->unique(['iddesa', 'tahun', 'semester']);
         });
     }
 

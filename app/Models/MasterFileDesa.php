@@ -10,10 +10,22 @@ class MasterFileDesa extends Model
 {
     protected $fillable = [
         'wilayah_id',
-        'kode_desa',
-        'nama_desa',
-        'jumlah_sls',
-        'jumlah_kk',
+        'iddesa',
+        'kdkab',
+        'nmkab',
+        'kdkec',
+        'nmkec',
+        'kddesa',
+        'nmdesa',
+        'klas',
+        'status_desa',
+        'status_pem',
+        'latitude',
+        'longitude',
+        'jml_subsls',
+        'jml_sls',
+        'jml_nonsls',
+        'jml_bs',
         'tahun',
         'semester',
         'updated_by',
@@ -32,5 +44,16 @@ class MasterFileDesa extends Model
     public function subSls(): HasMany
     {
         return $this->hasMany(MasterSubSls::class);
+    }
+
+    /**
+     * Total jumlah KK dihitung dari seluruh SubSLS di bawah desa ini
+     * (MFD sendiri tidak punya kolom jumlah KK, datanya ada di level SubSLS).
+     */
+    public function getTotalKkAttribute(): int
+    {
+        return $this->relationLoaded('subSls')
+            ? $this->subSls->sum('jumlah_kk')
+            : $this->subSls()->sum('jumlah_kk');
     }
 }

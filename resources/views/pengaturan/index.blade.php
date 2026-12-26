@@ -17,6 +17,7 @@
             <thead>
                 <tr class="text-left text-gray-500 border-b">
                     <th class="py-3 px-4">Nama</th>
+                    <th class="py-3 px-4">Username</th>
                     <th class="py-3 px-4">NIP</th>
                     <th class="py-3 px-4">Jabatan</th>
                     <th class="py-3 px-4">Role</th>
@@ -27,6 +28,7 @@
                 @foreach ($users as $u)
                     <tr class="border-b last:border-0">
                         <td class="py-3 px-4 font-medium text-gray-800">{{ $u->name }}</td>
+                        <td class="py-3 px-4 text-gray-600">{{ $u->username }}</td>
                         <td class="py-3 px-4 text-gray-600">{{ $u->nip ?? '-' }}</td>
                         <td class="py-3 px-4 text-gray-600">{{ $u->jabatan ?? '-' }}</td>
                         <td class="py-3 px-4">
@@ -46,7 +48,8 @@
                         <td class="py-3 px-4">
                             @if ($u->id !== auth()->id())
                                 <form method="POST" action="{{ route('pengaturan.destroy', $u) }}"
-                                      onsubmit="return confirm('Hapus pengguna {{ $u->name }}?')">
+                                      data-nama="{{ $u->name }}"
+                                      onsubmit="return confirm('Hapus pengguna ' + this.dataset.nama + '?')">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-red-500 text-xs hover:underline">Hapus</button>
                                 </form>
@@ -80,7 +83,12 @@
                 </div>
                 <div>
                     <label class="block text-sm text-gray-600 mb-1">Email</label>
-                    <input type="email" name="email" required class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <input type="email" name="email" required placeholder="muh.hadid@bps.go.id"
+                           class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <p class="text-xs text-gray-400 mt-1">
+                        Hanya domain @bps.go.id atau @gmail.com. Username login otomatis diambil
+                        dari bagian sebelum "@" (contoh: muh.hadid).
+                    </p>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
