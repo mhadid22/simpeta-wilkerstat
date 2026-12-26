@@ -5,9 +5,9 @@
 
     {{-- Banner sambutan --}}
     <div class="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl px-8 py-10 text-center text-white mb-6">
-        <h1 class="text-3xl font-bold">Selamat Datang di SIMPETA Wilkerstat</h1>
+        <h1 class="text-3xl font-bold">Selamat Datang di {{ config('app.name') }}</h1>
         <p class="mt-2 text-indigo-100">
-            Sistem Informasi Manajemen Peta Wilayah Kerja Statistik — BPS Kabupaten Sorong Selatan
+            Arsip Terpadu Layout dan Aktualisasi Spasial — BPS Kabupaten Sorong Selatan
         </p>
     </div>
 
@@ -26,8 +26,8 @@
             <p class="text-3xl font-bold text-amber-600 mt-1">{{ $stats['total_mfd'] }}</p>
         </div>
         <div class="bg-white rounded-xl shadow p-5">
-            <p class="text-sm text-gray-500">{{ auth()->user()->isOperator() ? 'Sampel Kegiatan Saya' : 'Total Sampel Kegiatan' }}</p>
-            <p class="text-3xl font-bold text-rose-600 mt-1">{{ $stats['sampel_saya'] }}</p>
+            <p class="text-sm text-gray-500">SubSLS Sudah Ada Petanya</p>
+            <p class="text-3xl font-bold text-rose-600 mt-1">{{ $stats['subsls_berpeta'] }}<span class="text-base font-medium text-gray-400"> / {{ $stats['total_subsls'] }}</span></p>
         </div>
     </div>
 
@@ -37,7 +37,7 @@
         <a href="{{ route('peta.index') }}" class="bg-white rounded-xl shadow p-5 hover:shadow-md transition">
             <div class="text-3xl mb-2">🗺️</div>
             <h3 class="font-semibold text-gray-800">Peta Wilkerstat</h3>
-            <p class="text-sm text-gray-500 mt-1">Lihat dan unduh peta wilayah kerja statistik sesuai sampel kegiatan Anda.</p>
+            <p class="text-sm text-gray-500 mt-1">{{ auth()->user()->isViewer() ? 'Lihat' : 'Lihat dan unduh' }} peta wilayah kerja statistik per wilayah.</p>
         </a>
         <a href="{{ route('mfd.index') }}" class="bg-white rounded-xl shadow p-5 hover:shadow-md transition">
             <div class="text-3xl mb-2">📄</div>

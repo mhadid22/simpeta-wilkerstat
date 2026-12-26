@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Profil Saya')
+@section('title', 'Profil')
 
 @section('content')
     <h1 class="text-xl font-bold text-gray-800 mb-6">Profil Saya</h1>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\BatchPetaController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MasterFileDesaController;
 use App\Http\Controllers\PengaturanController;
@@ -31,12 +32,19 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/', '/beranda');
     Route::get('/beranda', [HomeController::class, 'index'])->name('home');
 
-    // Peta Wilkerstat - semua role bisa lihat, upload/hapus khusus admin (dicek di controller/request)
+    // Peta Wilkerstat - semua role bisa lihat; unduh untuk admin & operator; unggah/hapus khusus admin
     Route::prefix('peta-wilkerstat')->name('peta.')->group(function () {
         Route::get('/', [PetaWilkerstatController::class, 'index'])->name('index');
         Route::post('/', [PetaWilkerstatController::class, 'store'])
             ->middleware('role:administrator')->name('store');
-        Route::get('/{peta}/unduh', [PetaWilkerstatController::class, 'download'])->name('download');
+
+        Route::middleware('role:administrator,operator')->group(function () {
+            Route::get('/batch/template', [BatchPetaController::class, 'template'])->name('batch.template');
+            Route::post('/batch/periksa', [BatchPetaController::class, 'periksa'])->name('batch.periksa');
+            Route::post('/batch/unduh', [BatchPetaController::class, 'unduh'])->name('batch.unduh');
+            Route::get('/{peta}/unduh', [PetaWilkerstatController::class, 'download'])->name('download');
+        });
+
         Route::get('/{peta}/lihat', [PetaWilkerstatController::class, 'lihat'])->name('lihat');
         Route::get('/{peta}/thumbnail', [PetaWilkerstatController::class, 'thumbnail'])->name('thumbnail');
         Route::delete('/{peta}', [PetaWilkerstatController::class, 'destroy'])

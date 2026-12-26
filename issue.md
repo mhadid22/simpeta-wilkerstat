@@ -147,7 +147,7 @@ Migrate dan rollback sudah diuji di SQLite dan MySQL.
 
 ## B. Belum dikerjakan
 
-B3 dan B4 sengaja ditunda. Nomor lain sudah selesai dan pindah ke bagian A.
+B3 sengaja ditunda; B4 gugur sejak revisi ATLAS. Nomor lain sudah selesai dan pindah ke bagian A.
 
 ### Kritis: selesaikan sebelum dipakai di server
 
@@ -160,9 +160,8 @@ B3 dan B4 sengaja ditunda. Nomor lain sudah selesai dan pindah ke bagian A.
 
 - [ ] **B3. Login tanpa batas percobaan.**
   *Saran:* tambahkan rate limit per username dan IP pada `POST /login`.
-- [ ] **B4. Penugasan sampel belum punya halaman.** `sampel_kegiatans` masih kosong, jadi operator
-  tidak melihat peta apa pun.
-  *Saran:* buat halaman penugasan atau import sampel untuk administrator.
+- [x] **B4. Penugasan sampel belum punya halaman.** Tidak diperlukan lagi: sejak revisi ATLAS semua role
+  bisa melihat peta, dan pemilihan peta sesuai sampel memakai template Excel (Unduh Batch Peta).
 
 ---
 

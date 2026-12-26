@@ -3,25 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\MasterFileDesa;
+use App\Models\MasterSubSls;
 use App\Models\PetaWilkerstat;
-use App\Models\SampelKegiatan;
 use App\Models\Wilayah;
-use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(): View
     {
-        $user = $request->user();
-
         $stats = [
             'total_wilayah'    => Wilayah::where('level', 'desa')->count(),
             'total_peta'       => PetaWilkerstat::count(),
             'total_mfd'        => MasterFileDesa::count(),
-            'sampel_saya'      => $user->isOperator()
-                ? SampelKegiatan::where('user_id', $user->id)->count()
-                : SampelKegiatan::count(),
+            'total_subsls'     => MasterSubSls::distinct()->count('idsubsls'),
+            'subsls_berpeta'   => PetaWilkerstat::distinct()->count('idsubsls'),
         ];
 
         // Peta yang terakhir diunggah, sebagai info "apa yang baru" di beranda

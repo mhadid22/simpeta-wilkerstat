@@ -38,6 +38,13 @@ class OptimasiTest extends TestCase
         return $mfd;
     }
 
+    /** Provinsi dan kabupaten bawaan, supaya halaman peta langsung menampilkan isinya. */
+    private function buatInduk(): void
+    {
+        Wilayah::create(['kode_wilayah' => '92', 'nama_wilayah' => 'PAPUA BARAT DAYA', 'level' => 'provinsi']);
+        Wilayah::create(['kode_wilayah' => '9203', 'nama_wilayah' => 'SORONG SELATAN', 'level' => 'kabupaten']);
+    }
+
     private function dataUrl(): string
     {
         return route('mfd.data', ['draw' => 1, 'start' => 0, 'length' => 10, 'tahun' => 2025, 'semester' => '2']);
@@ -97,11 +104,12 @@ class OptimasiTest extends TestCase
     {
         Storage::fake(PetaWilkerstat::DISK);
         $admin = User::factory()->create(['role' => 'administrator']);
-        $wilayah = Wilayah::create(['kode_wilayah' => '9203010001', 'nama_wilayah' => 'Desa', 'level' => 'desa']);
+        $this->buatInduk();
+        $this->buatDesa('9203010001', [5]);
 
         $this->actingAs($admin)->post(route('peta.store'), [
-            'wilayah_id' => $wilayah->id, 'tahun' => 2025, 'semester' => '2',
-            'file_peta' => UploadedFile::fake()->image('peta.jpg', 1600, 1200),
+            'tahun' => 2025, 'semester' => '2',
+            'file_peta' => UploadedFile::fake()->image('9203010001000000_WSS.jpg', 1600, 1200),
         ])->assertSessionHasNoErrors();
 
         $peta = PetaWilkerstat::sole();
@@ -113,35 +121,6 @@ class OptimasiTest extends TestCase
 
         $this->delete(route('peta.destroy', $peta));
         Storage::disk(PetaWilkerstat::DISK)->assertMissing([$peta->path_file, $thumb]);
-    }
-
-    public function test_file_peta_hanya_untuk_pengguna_yang_berhak(): void
-    {
-        Storage::fake(PetaWilkerstat::DISK);
-        Storage::disk(PetaWilkerstat::DISK)->put('peta-wilkerstat/a.jpg', 'ISI-ASLI');
-        $wilayah = Wilayah::create(['kode_wilayah' => '9203010001', 'nama_wilayah' => 'Desa', 'level' => 'desa']);
-        $peta = PetaWilkerstat::create([
-            'wilayah_id' => $wilayah->id, 'nama_file' => 'a.jpg', 'path_file' => 'peta-wilkerstat/a.jpg',
-            'jenis_file' => 'jpeg', 'tahun' => 2025, 'semester' => '2',
-        ]);
-        $rute = ['peta.lihat', 'peta.thumbnail', 'peta.download'];
-        $operator = User::factory()->create();
-
-        foreach ($rute as $r) {
-            $this->get(route($r, $peta))->assertRedirect(route('login'));
-        }
-        foreach ($rute as $r) {
-            $this->actingAs($operator)->get(route($r, $peta))->assertForbidden();
-        }
-
-        $operator->sampelKegiatans()->create([
-            'wilayah_id' => $wilayah->id, 'nama_kegiatan' => 'SE2026', 'tahun' => 2025, 'semester' => '2',
-        ]);
-
-        // Thumbnail belum ada, jadi route thumbnail juga mengirim file asli
-        foreach ($rute as $r) {
-            $this->assertSame('ISI-ASLI', $this->get(route($r, $peta))->assertOk()->streamedContent());
-        }
     }
 
     /** @param array<string, int> $lebar nama file => lebar gambar */
@@ -244,6 +223,7 @@ class OptimasiTest extends TestCase
 
     public function test_nama_dengan_tanda_petik_dan_peta_pdf_aman_ditampilkan(): void
     {
+        $this->buatInduk();
         $mfd = $this->buatDesa('9203010001', []);
         PetaWilkerstat::create([
             'wilayah_id' => $mfd->wilayah_id, 'nama_kegiatan' => "x'; alert(1); '", 'nama_file' => 'a.pdf',

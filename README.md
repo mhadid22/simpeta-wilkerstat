@@ -1,10 +1,12 @@
-# SIMPETA Wilkerstat — BPS Kabupaten Sorong Selatan
+# ATLAS — BPS Kabupaten Sorong Selatan
+
+**Arsip Terpadu Layout dan Aktualisasi Spasial** (sebelumnya bernama SIMPETA Wilkerstat).
 
 Aplikasi manajemen peta wilayah kerja statistik (Wilkerstat) berbasis Laravel 13 dan MySQL.
 
 ## 1. Instalasi
 
-Kebutuhan: PHP 8.3+ (ekstensi `gd` dan `pdo_mysql`), Composer, MySQL, dan Node 20.19+ atau 22.12+
+Kebutuhan: PHP 8.3+ (ekstensi `gd`, `zip`, dan `pdo_mysql`), Composer, MySQL, dan Node 20.19+ atau 22.12+
 (proyek ini memakai Node 24, lihat `.nvmrc`; jalankan `nvm use`).
 
 ```bash
@@ -24,6 +26,18 @@ php artisan serve
 Saat mengubah tampilan, jalankan `npm run dev` di terminal lain. Hasil build (`public/build`) tidak
 disimpan di Git, jadi `npm run build` wajib dijalankan di setiap komputer atau server.
 
+Batas PHP di server: `upload_max_filesize` minimal 20M dan `post_max_size` minimal 25M, karena satu peta
+berukuran 2-4 MB sedangkan bawaan PHP hanya 2M.
+
+### Memperbarui instalasi SIMPETA yang sudah ada
+
+Nama database, akun MySQL, dan variabel `SIMPETA_ADMIN_*` tidak berubah.
+
+1. Ubah `APP_NAME=ATLAS` di `.env`. Semua pengguna perlu login ulang sekali.
+2. Jalankan `php artisan config:clear`, `php artisan migrate`, dan `npm run build`.
+3. Jalankan `php artisan import:wilkerstat` agar provinsi terisi. Tanpa langkah ini filter wilayah kosong.
+   Import menimpa data MFD periode yang sama, termasuk yang pernah diubah manual.
+
 ## 2. Menjalankan test
 
 Test memakai database terpisah, `simpeta_wilkerstat_test`, yang **isinya dihapus** setiap test berjalan.
@@ -41,7 +55,7 @@ ke administrator, lalu letakkan di folder itu. Data periode 2025 Semester 2:
 - `peta/` — 12 file JPG peta wilkerstat (contoh untuk Kecamatan Fokour)
 
 Lalu jalankan satu perintah untuk mengisi semuanya sekaligus (wilayah, MFD, SubSLS,
-dan peta — termasuk otomatis membuat struktur `wilayahs` kabupaten/kecamatan/desa
+dan peta — termasuk otomatis membuat struktur `wilayahs` provinsi/kabupaten/kecamatan/desa
 dari kode wilayah yang ada di data):
 
 ```bash
@@ -69,6 +83,25 @@ tinggal tambahkan file JPG dengan pola nama `{idsubsls 16 digit}_WSS.jpg` ke fol
 `database/imports/peta/` (atau upload langsung lewat halaman Peta Wilkerstat sebagai
 admin) lalu jalankan ulang `import:wilkerstat` jika ditaruh di folder tersebut.
 
+Kode `idsubsls` di file Excel harus berformat **Text**. Excel hanya menyimpan 15 digit angka, sehingga baris
+yang berformat Number dilewati dengan peringatan.
+
+Peta yang diunggah lewat halaman Peta Wilkerstat memakai pola nama yang sama. Peta dengan kode dan periode
+yang sama digantikan.
+
+### Unduh Batch Peta
+
+Tersedia untuk Administrator dan Operator di halaman Peta Wilkerstat:
+
+1. Klik **Unduh Batch Peta**, lalu **Unduh Template**.
+2. Isi kolom `idsubsls` mulai baris 2, satu kode 16 digit per baris. Saat menempel dari file lain, pilih
+   *Paste Values* supaya format Text tidak berubah.
+3. Unggah file, periksa hasilnya, lalu klik **Unduh ZIP**. Hasil pemeriksaan berlaku 15 menit.
+
+ZIP memakai peta periode terbaru untuk tiap kode. Batasnya diatur di `.env` lewat `BATCH_MAKS_PETA`
+(bawaan 100) dan `BATCH_MAKS_MB` (bawaan 300); batas lain ada di `config/atlas.php`. ZIP dibuat di folder
+sementara server, jadi sediakan ruang kosong yang cukup.
+
 ## 4. Akun administrator pertama
 
 Isi `SIMPETA_ADMIN_PASSWORD` di `.env` (minimal 12 karakter), lalu jalankan:
@@ -92,21 +125,22 @@ Satuan kerja dan struktur `wilayahs` dibuat otomatis oleh `import:wilkerstat`.
 ## 5. Arsitektur & Alasan Desain
 
 **Struktur data wilayah** dibuat *self-referencing* (`wilayahs.parent_id`) agar satu tabel
-bisa merepresentasikan kabupaten → kecamatan → desa → SLS sekaligus, sesuai kodefikasi
+bisa merepresentasikan provinsi → kabupaten → kecamatan → desa → SLS sekaligus, sesuai kodefikasi
 wilayah BPS yang hierarkis. Ini menghindari duplikasi tabel per level wilayah.
 
-**Kontrol akses 3 role** ditangani di dua lapis:
-1. Route middleware `role:administrator` untuk halaman/aksi yang memang eksklusif admin
-   (upload peta, kelola MFD, halaman Pengaturan).
-2. Pengecekan tambahan di controller (mis. operator hanya bisa mengunduh peta dari
-   wilayah yang ada di `sampel_kegiatans` miliknya) — ini tidak bisa murni dilakukan lewat
-   middleware route karena bergantung pada data (wilayah_id) di record yang diakses.
+**Kontrol akses 3 role** ditangani oleh middleware route `role:...`:
 
-**Tabel `sampel_kegiatans`** adalah kunci dari kebutuhan "operator hanya melihat/mengunduh
-peta sesuai sampel yang didapat". Administrator (lewat halaman lain yang bisa Anda
-tambahkan, atau lewat seeding/import) menugaskan kombinasi user + wilayah + kegiatan +
-periode ke sini; `PetaWilkerstatController` memfilter berdasarkan tabel ini untuk role
-operator.
+| Aksi di halaman Peta Wilkerstat | Administrator | Operator | Viewer |
+|---|:---:|:---:|:---:|
+| Lihat, perbesar, dan filter peta | ✓ | ✓ | ✓ |
+| Unduh satu peta atau batch | ✓ | ✓ | ✗ |
+| Unggah atau hapus peta | ✓ | ✗ | ✗ |
+
+File peta ada di disk privat dan hanya keluar lewat route yang mewajibkan login. Viewer tetap bisa menyimpan
+gambar yang tampil di browser (save as atau screenshot); pembatasan unduh tidak mencegah itu.
+
+**Tabel `sampel_kegiatans`** tidak lagi dipakai untuk membatasi akses. Pemilihan peta sesuai sampel dilakukan
+lewat template Excel. Tabelnya dipertahankan sampai ada keputusan produk.
 
 **Master File Desa & Master SubSLS** dipisah jadi 2 tabel (relasi 1-ke-banyak) karena satu
 desa punya banyak SubSLS. Filter tahun/semester di kanan atas otomatis mengambil pilihan
@@ -127,27 +161,25 @@ endpoint resminya tersedia — cukup ganti isi method `login()`, tidak perlu uba
 lain.
 
 **Tailwind, Alpine.js, jQuery, dan DataTables** dibangun lewat Vite (`resources/css/app.css`,
-`resources/js/app.js`, `resources/js/mfd.js`), sehingga aplikasi tidak bergantung pada CDN.
+`resources/js/app.js`, `mfd.js`, `peta.js`), sehingga aplikasi tidak bergantung pada CDN.
 
 ## 6. Saran Isi Halaman Beranda
 
 Beranda saat ini menampilkan: statistik ringkas (jumlah wilayah, peta tersimpan, data
-MFD, sampel kegiatan), akses cepat ke 3 fitur utama, dan daftar peta terbaru diunggah.
+MFD, SubSLS yang sudah ada petanya), akses cepat ke 3 fitur utama, dan daftar peta terbaru diunggah.
 Beberapa ide tambahan yang bisa dipertimbangkan sesuai peran BPS:
 - Progress entri/pemetaan per kecamatan (mirip dashboard SERUTI pada lampiran) —
   berguna khususnya untuk role Viewer (kepala kantor) yang butuh monitoring cepat.
 - Pengumuman/linimasa kegiatan sensus/survei yang sedang berjalan (SE2026, Susenas, dst).
-- Shortcut "sampel kegiatan saya" khusus untuk role Operator agar langsung menuju
-  wilayah yang jadi tanggung jawabnya tanpa perlu memilih dropdown dulu.
 
 ## 7. Struktur Tabel Ringkas
 
 | Tabel               | Fungsi                                                      |
 |---------------------|--------------------------------------------------------------|
 | `satuan_kerjas`      | Data satuan kerja (satker) BPS                               |
-| `wilayahs`           | Hierarki wilayah: kabupaten → kecamatan → desa → SLS         |
+| `wilayahs`           | Hierarki wilayah: provinsi → kabupaten → kecamatan → desa → SLS         |
 | `users`              | Pengguna + role + satuan kerja + wilayah tugas               |
 | `master_file_desas`  | Data MFD per desa, per tahun & semester — kolomnya mengikuti persis struktur export BPS (iddesa, kdkec, nmkec, jml_sls, jml_subsls, status_desa, latitude/longitude, dsb) |
 | `master_sub_sls`     | Data SubSLS, anak dari `master_file_desas` — kolomnya mengikuti persis struktur export BPS (idsubsls, nmsls, jumlah_kk, jumlah_bstt, dsb) |
 | `peta_wilkerstats`   | File peta (jpeg/pdf, disimpan di `storage/app/private`) per wilayah, tertaut opsional ke `master_sub_sls` lewat `idsubsls` agar pencocokan otomatis saat import bisa dilakukan |
-| `sampel_kegiatans`   | Penugasan sampel wilayah ke operator per kegiatan/periode     |
+| `sampel_kegiatans`   | Penugasan sampel wilayah ke operator (saat ini tidak dipakai) |

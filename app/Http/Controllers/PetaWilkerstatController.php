@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePetaWilkerstatRequest;
+use App\Models\MasterFileDesa;
 use App\Models\PetaWilkerstat;
-use App\Models\SampelKegiatan;
-use App\Models\Wilayah;
+use App\Support\FilterWilayah;
 use App\Support\PetaThumbnail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,74 +17,91 @@ class PetaWilkerstatController extends Controller
 {
     public function index(Request $request): View
     {
-        $user = $request->user();
+        $filter = new FilterWilayah($request);
 
-        // Operator hanya boleh memilih wilayah yang menjadi sampel kegiatannya
-        if ($user->isOperator()) {
-            $wilayahOptions = Wilayah::whereIn('id', function ($q) use ($user) {
-                $q->select('wilayah_id')
-                    ->from('sampel_kegiatans')
-                    ->where('user_id', $user->id);
-            })->orderBy('nama_wilayah')->get(['id', 'nama_wilayah']);
-        } else {
-            $wilayahOptions = Wilayah::where('level', 'desa')
-                ->orderBy('nama_wilayah')->get(['id', 'nama_wilayah']);
-        }
+        $petaList = $filter->awalan === '' ? null : PetaWilkerstat::with('wilayah:id,nama_wilayah')
+            ->tap($filter->terapkan(...))
+            ->orderBy('idsubsls')
+            ->orderByDesc('tahun')->orderByDesc('semester')->orderByDesc('id')
+            ->paginate(config('atlas.peta_per_halaman'))
+            ->withQueryString();
 
-        $wilayahId = $request->integer('wilayah_id') ?: $wilayahOptions->first()?->id;
+        // Isian awal form unggah
+        $periode = MasterFileDesa::orderByDesc('tahun')->orderByDesc('semester')->first(['tahun', 'semester']);
 
-        $petaQuery = PetaWilkerstat::with('wilayah:id,nama_wilayah')
-            ->when($wilayahId, fn ($q) => $q->where('wilayah_id', $wilayahId));
-
-        // Operator hanya melihat peta pada wilayah sampelnya
-        if ($user->isOperator()) {
-            $petaQuery->whereIn('wilayah_id', $wilayahOptions->pluck('id'));
-        }
-
-        $petaList = $petaQuery->latest()->get();
-
-        return view('peta.index', compact('wilayahOptions', 'wilayahId', 'petaList'));
+        return view('peta.index', compact('filter', 'petaList', 'periode'));
     }
 
+    /**
+     * SubSLS dikenali dari nama file. Peta dengan kode dan periode yang sama digantikan,
+     * sama seperti import:wilkerstat.
+     */
     public function store(StorePetaWilkerstatRequest $request): RedirectResponse
     {
-        $data = $request->validated();
+        $file = $request->file('file_peta');
+        $subSls = $request->subSls();
+        $idsubsls = $subSls->idsubsls;
+        ['tahun' => $tahun, 'semester' => $semester] = $request->validated();
 
-        $path = $request->file('file_peta')->store('peta-wilkerstat', PetaWilkerstat::DISK);
+        $disk = Storage::disk(PetaWilkerstat::DISK);
+        $kunci = compact('idsubsls', 'tahun', 'semester');
+        $peta = PetaWilkerstat::firstOrNew($kunci);
+        $pathLama = $peta->path_file;
+
+        $path = $file->storeAs(
+            "peta-wilkerstat/{$tahun}_{$semester}",
+            "{$idsubsls}_WSS.{$file->extension()}",
+            PetaWilkerstat::DISK,
+        );
+
+        if ($path === false) {
+            return back()->withErrors(['file_peta' => 'File peta gagal disimpan. Coba lagi.']);
+        }
+
+        $diganti = $peta->exists;
+        $peta->fill([
+            'wilayah_id'        => $subSls->masterFileDesa->wilayah_id,
+            'master_sub_sls_id' => $subSls->id,
+            'nama_kegiatan'     => $request->validated('nama_kegiatan'),
+            'nama_file'         => $file->getClientOriginalName(),
+            'path_file'         => $path,
+            'jenis_file'        => $file->extension() === 'pdf' ? 'pdf' : 'jpeg',
+            'uploaded_by'       => $request->user()->id,
+        ]);
+        $peta->updated_at = now(); // versi URL gambar, lihat PetaWilkerstat::getUrlAttribute()
+        $peta->save();
+
+        if ($pathLama) {
+            $disk->delete(PetaThumbnail::path($pathLama));
+
+            if ($pathLama !== $path) {
+                $disk->delete($pathLama);
+            }
+        }
+
         PetaThumbnail::buat($path);
 
-        PetaWilkerstat::create([
-            'wilayah_id'    => $data['wilayah_id'],
-            'nama_kegiatan' => $data['nama_kegiatan'] ?? null,
-            'nama_file'     => $request->file('file_peta')->getClientOriginalName(),
-            'path_file'     => $path,
-            'jenis_file'    => strtolower($request->file('file_peta')->extension()) === 'pdf' ? 'pdf' : 'jpeg',
-            'tahun'         => $data['tahun'],
-            'semester'      => $data['semester'],
-            'uploaded_by'   => $request->user()->id,
-        ]);
-
-        return back()->with('status', 'Peta wilkerstat berhasil diunggah.');
+        return back()->with('status', "Peta {$idsubsls} berhasil ".($diganti ? 'diperbarui.' : 'diunggah.'));
     }
 
-    public function download(Request $request, PetaWilkerstat $peta): StreamedResponse
+    public function download(PetaWilkerstat $peta): StreamedResponse
     {
-        $this->pastikanBolehAkses($request, $peta);
+        $this->pastikanFileAda($peta);
 
         return Storage::disk(PetaWilkerstat::DISK)->download($peta->path_file, $peta->nama_file);
     }
 
     /** Tampilkan file asli di browser. */
-    public function lihat(Request $request, PetaWilkerstat $peta): StreamedResponse
+    public function lihat(PetaWilkerstat $peta): StreamedResponse
     {
-        $this->pastikanBolehAkses($request, $peta);
+        $this->pastikanFileAda($peta);
 
         return $this->tampilkan($peta->path_file);
     }
 
-    public function thumbnail(Request $request, PetaWilkerstat $peta): StreamedResponse
+    public function thumbnail(PetaWilkerstat $peta): StreamedResponse
     {
-        $this->pastikanBolehAkses($request, $peta);
+        $this->pastikanFileAda($peta);
 
         $thumb = PetaThumbnail::path($peta->path_file);
 
@@ -100,19 +117,8 @@ class PetaWilkerstatController extends Controller
         ]);
     }
 
-    private function pastikanBolehAkses(Request $request, PetaWilkerstat $peta): void
+    private function pastikanFileAda(PetaWilkerstat $peta): void
     {
-        $user = $request->user();
-
-        // Operator hanya boleh membuka peta dari wilayah yang menjadi sampelnya
-        if ($user->isOperator()) {
-            $diizinkan = SampelKegiatan::where('user_id', $user->id)
-                ->where('wilayah_id', $peta->wilayah_id)
-                ->exists();
-
-            abort_unless($diizinkan, 403, 'Peta ini bukan bagian dari sampel Anda.');
-        }
-
         abort_unless(Storage::disk(PetaWilkerstat::DISK)->exists($peta->path_file), 404, 'File peta tidak ditemukan.');
     }
 
