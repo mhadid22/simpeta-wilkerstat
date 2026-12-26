@@ -57,7 +57,7 @@ class ImportWilkerstatData extends Command
     protected function readSheet(string $path): array
     {
         $spreadsheet = IOFactory::load($path);
-        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, false, false); // nilai mentah: angka tetap angka
 
         // Lepas referensi melingkar PhpSpreadsheet supaya memorinya bisa dibebaskan
         $spreadsheet->disconnectWorksheets();
@@ -90,12 +90,19 @@ class ImportWilkerstatData extends Command
             [$tahun, $semester] = $this->parsePeriode((string) $row['semester']);
 
             $iddesa = (string) $row['iddesa'];
+            $kodeProv = substr($iddesa, 0, 2);
             $kodeKab = substr($iddesa, 0, 4); // prov(2)+kab(2)
             $kodeKec = substr($iddesa, 0, 7); // + kec(3)
 
-            $wilayahKab = Wilayah::firstOrCreate(
+            $wilayahProv = Wilayah::firstOrCreate(
+                ['kode_wilayah' => $kodeProv],
+                ['nama_wilayah' => $row['nmprov'], 'level' => 'provinsi']
+            );
+
+            // updateOrCreate: kabupaten dari import versi lama belum punya induk provinsi
+            $wilayahKab = Wilayah::updateOrCreate(
                 ['kode_wilayah' => $kodeKab],
-                ['nama_wilayah' => $row['nmkab'], 'level' => 'kabupaten']
+                ['nama_wilayah' => $row['nmkab'], 'level' => 'kabupaten', 'parent_id' => $wilayahProv->id]
             );
 
             $wilayahKec = Wilayah::firstOrCreate(
@@ -153,7 +160,14 @@ class ImportWilkerstatData extends Command
         $mfdPerPeriode = []; // "tahun_semester" => [iddesa => id]
 
         foreach ($rows as $row) {
-            $idsubsls = (string) $row['idsubsls'];
+            // Excel hanya menyimpan 15 digit angka, jadi digit ke-16 pada sel Number tidak bisa dipercaya
+            if (! is_string($row['idsubsls']) || ! preg_match('/^\d{16}$/D', $row['idsubsls'])) {
+                $this->warn("  Lewati SubSLS {$row['idsubsls']}: kode harus 16 digit dan selnya berformat Text.");
+                $bar->advance();
+                continue;
+            }
+
+            $idsubsls = $row['idsubsls'];
             [$tahun, $semester] = $this->parsePeriode((string) $row['semester']);
 
             // idsubsls 16 digit, iddesa adalah 10 digit pertamanya

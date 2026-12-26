@@ -38,13 +38,14 @@ class PetaWilkerstat extends Model
         return $this->belongsTo(User::class, 'uploaded_by');
     }
 
+    /** Parameter v berubah saat peta diganti, supaya browser tidak memakai gambar lama dari cache. */
     public function getUrlAttribute(): string
     {
-        return route('peta.lihat', $this);
+        return route('peta.lihat', [$this, 'v' => $this->updated_at?->timestamp]);
     }
 
     public function getThumbUrlAttribute(): string
     {
-        return route('peta.thumbnail', $this);
+        return route('peta.thumbnail', [$this, 'v' => $this->updated_at?->timestamp]);
     }
 }

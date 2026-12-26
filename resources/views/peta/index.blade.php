@@ -4,28 +4,37 @@
 @section('content')
 <div x-data="{ modalOpen: false, modalSrc: '', modalTitle: '', modalPdf: false, uploadOpen: false }">
 
-    {{-- Header: dropdown wilayah + tombol aksi --}}
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
-        <form method="GET" action="{{ route('peta.index') }}" class="flex items-center gap-2">
-            <label class="text-sm font-medium text-gray-600">Wilayah:</label>
-            <select name="wilayah_id" onchange="this.form.submit()"
-                    class="border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none min-w-[220px]">
-                @forelse ($wilayahOptions as $w)
-                    <option value="{{ $w->id }}" @selected($wilayahId == $w->id)>{{ $w->nama_wilayah }}</option>
-                @empty
-                    <option value="">Belum ada wilayah/sampel tersedia</option>
-                @endforelse
-            </select>
-        </form>
+    {{-- Filter wilayah bertingkat + tombol aksi --}}
+    <form method="GET" action="{{ route('peta.index') }}" autocomplete="off"
+          x-data="filterWilayah" @change="pilih($event.target)" @pageshow.window="pulihkan($event)"
+          class="bg-white rounded-xl shadow p-4 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+        @foreach ($filter->dropdown as $d)
+            <label class="block min-w-0">
+                <span class="block text-xs font-medium text-gray-500 mb-1">{{ $d['label'] }}</span>
+                <select name="{{ $d['param'] }}" @disabled(! $d['aktif'])
+                        class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none disabled:bg-gray-100 disabled:text-gray-400">
+                    <option value="">{{ $loop->first ? 'Pilih '.$d['label'] : 'Semua '.$d['label'] }}</option>
+                    @foreach ($d['opsi'] as $kode => $nama)
+                        <option value="{{ $kode }}" @selected((string) $kode === $d['nilai'])>{{ trim("[{$kode}] {$nama}") }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endforeach
+    </form>
 
-        <div class="flex gap-2">
-            <button @click="modalOpen = false"
-                    class="hidden md:inline-flex items-center gap-1 border rounded-lg px-3 py-2 text-sm text-gray-600 hover:bg-gray-50">
-                🗺️ Tampilan Peta
-            </button>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <p class="text-sm text-gray-500">{{ $petaList ? $petaList->total().' peta' : '' }}</p>
+
+        <div class="flex flex-wrap gap-2">
+            @unless (auth()->user()->isViewer())
+                <button type="button" @click="$dispatch('buka-batch')"
+                        class="inline-flex items-center gap-1 bg-emerald-600 text-white rounded-lg px-4 py-2 text-sm hover:bg-emerald-700">
+                    ⬇️ Unduh Batch Peta
+                </button>
+            @endunless
 
             @if (auth()->user()->isAdministrator())
-                <button @click="uploadOpen = true"
+                <button type="button" @click="uploadOpen = true"
                         class="inline-flex items-center gap-1 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm hover:bg-indigo-700">
                     ⬆️ Unggah Peta
                 </button>
@@ -35,11 +44,11 @@
 
     {{-- Grid box peta --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        @forelse ($petaList as $peta)
+        @forelse ($petaList ?? [] as $peta)
             <div class="bg-white rounded-xl shadow overflow-hidden">
                 <button type="button" class="w-full block"
                         data-src="{{ $peta->url }}"
-                        data-judul="{{ $peta->wilayah->nama_wilayah }} - {{ $peta->nama_kegiatan ?? 'Umum' }}"
+                        data-judul="{{ $peta->idsubsls }} {{ $peta->wilayah->nama_wilayah }} - {{ $peta->nama_kegiatan ?? 'Umum' }}"
                         data-pdf="{{ $peta->jenis_file === 'pdf' ? '1' : '' }}"
                         @click="modalSrc = $el.dataset.src; modalTitle = $el.dataset.judul; modalPdf = !!$el.dataset.pdf; modalOpen = true">
                     @if ($peta->jenis_file === 'pdf')
@@ -56,14 +65,17 @@
                 </button>
                 <div class="p-4">
                     <p class="font-semibold text-gray-800 text-sm">{{ $peta->wilayah->nama_wilayah }}</p>
+                    <p class="font-mono text-xs text-gray-700">{{ $peta->idsubsls ?? 'Tanpa kode SubSLS' }}</p>
                     <p class="text-xs text-gray-500 mb-3">
                         {{ $peta->nama_kegiatan ?? 'Umum' }} · TW {{ $peta->tahun }}/{{ $peta->semester }}
                     </p>
                     <div class="flex justify-between items-center">
-                        <a href="{{ route('peta.download', $peta) }}"
-                           class="text-xs bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700">
-                            ⬇ Unduh
-                        </a>
+                        @unless (auth()->user()->isViewer())
+                            <a href="{{ route('peta.download', $peta) }}"
+                               class="text-xs bg-emerald-600 text-white px-3 py-1.5 rounded-lg hover:bg-emerald-700">
+                                ⬇ Unduh
+                            </a>
+                        @endunless
                         @if (auth()->user()->isAdministrator())
                             <form method="POST" action="{{ route('peta.destroy', $peta) }}"
                                   onsubmit="return confirm('Hapus peta ini?')">
@@ -76,10 +88,12 @@
             </div>
         @empty
             <div class="col-span-full text-center text-gray-400 py-16 bg-white rounded-xl shadow">
-                Belum ada peta untuk wilayah ini.
+                {{ $petaList ? 'Belum ada peta untuk wilayah ini.' : 'Pilih provinsi untuk menampilkan peta.' }}
             </div>
         @endforelse
     </div>
+
+    {{ $petaList?->links('peta.partials.halaman') }}
 
     {{-- Modal perbesar peta --}}
     <div x-show="modalOpen" x-cloak
@@ -109,14 +123,6 @@
                 <form method="POST" action="{{ route('peta.store') }}" enctype="multipart/form-data" class="space-y-3">
                     @csrf
                     <div>
-                        <label class="block text-sm text-gray-600 mb-1">Wilayah</label>
-                        <select name="wilayah_id" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                            @foreach ($wilayahOptions as $w)
-                                <option value="{{ $w->id }}">{{ $w->nama_wilayah }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
                         <label class="block text-sm text-gray-600 mb-1">Nama Kegiatan</label>
                         <input type="text" name="nama_kegiatan" placeholder="contoh: SE2026"
                                class="w-full border rounded-lg px-3 py-2 text-sm">
@@ -124,20 +130,25 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-sm text-gray-600 mb-1">Tahun</label>
-                            <input type="number" name="tahun" value="{{ date('Y') }}" required
+                            <input type="number" name="tahun" value="{{ old('tahun', $periode?->tahun ?? date('Y')) }}" required
                                    class="w-full border rounded-lg px-3 py-2 text-sm">
                         </div>
                         <div>
                             <label class="block text-sm text-gray-600 mb-1">Semester</label>
                             <select name="semester" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                                <option value="1">1</option>
-                                <option value="2">2</option>
+                                @foreach (['1', '2'] as $smt)
+                                    <option value="{{ $smt }}" @selected(old('semester', $periode?->semester) == $smt)>{{ $smt }}</option>
+                                @endforeach
                             </select>
                         </div>
                     </div>
                     <div>
                         <label class="block text-sm text-gray-600 mb-1">File Peta (JPG/PNG/PDF)</label>
-                        <input type="file" name="file_peta" required class="w-full text-sm">
+                        <input type="file" name="file_peta" required accept=".jpg,.jpeg,.png,.pdf" class="w-full text-sm">
+                        <p class="text-xs text-gray-500 mt-1">
+                            Nama file harus diawali kode SubSLS 16 digit, contoh <code>9203140001000100_WSS.jpg</code>.
+                            Peta dengan kode dan periode yang sama akan digantikan.
+                        </p>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="uploadOpen = false" class="px-4 py-2 text-sm rounded-lg border">Batal</button>
@@ -147,5 +158,13 @@
             </div>
         </div>
     @endif
+
+    @unless (auth()->user()->isViewer())
+        @include('peta.partials.batch')
+    @endunless
 </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/peta.js')
+@endpush

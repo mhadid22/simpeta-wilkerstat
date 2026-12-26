@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Pengaturan Pengguna')
+@section('title', 'Pengaturan')
 
 @section('content')
 <div x-data="{ addOpen: false }">
