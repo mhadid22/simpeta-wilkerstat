@@ -15,18 +15,14 @@
     ];
 @endphp
 <div x-data="ubahSubSls('{{ route('subsls.index') }}')" @ubah-subsls.window="buka($event.detail)" @keydown.escape.window="baris = null">
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
-        <h1 class="text-xl font-bold text-teks">Master SubSLS</h1>
-
-        <div class="flex flex-wrap items-center gap-2">
-            @include('master.periode')
-            @if ($admin)
-                <button type="button" @click="$dispatch('buka-unggah')"
-                        class="bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat whitespace-nowrap">
-                    Unggah File SubSLS
-                </button>
-            @endif
-        </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 mb-4">
+        @include('master.periode')
+        @if ($admin)
+            <button type="button" @click="$dispatch('buka-unggah')"
+                    class="bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat whitespace-nowrap">
+                Unggah File SubSLS
+            </button>
+        @endif
     </div>
 
     <p role="status" x-show="pesan" x-cloak x-text="pesan"
@@ -51,7 +47,7 @@
                         </th>
                     @endforeach
                     @if ($admin)
-                        <th class="py-2 px-2">Aksi</th>
+                        <th class="py-2 px-2 w-px">Aksi</th>
                     @endif
                 </tr>
             </thead>
@@ -60,6 +56,8 @@
     </div>
 
     @if ($admin)
+        <template id="ikon-ubah"><x-ikon.pensil /></template>
+
         {{-- Modal ubah jumlah --}}
         <template x-if="baris">
             <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="baris = null">

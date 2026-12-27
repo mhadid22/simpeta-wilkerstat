@@ -86,7 +86,7 @@
                             class="text-teks-2 hover:text-teks text-xl">
                         ☰
                     </button>
-                    <p class="font-semibold text-teks truncate">@yield('title', 'Beranda')</p>
+                    <h1 class="font-semibold text-teks truncate">@yield('title', 'Beranda')</h1>
                 </div>
 
                 <div class="flex items-center gap-2 flex-shrink-0">
@@ -138,9 +138,9 @@
             </main>
 
             <footer class="bg-permukaan border-t px-4 py-2 text-center text-[11px] sm:text-xs text-teks-2 flex-shrink-0">
-                &copy;2026 Tim TI BPS Sorsel with love
+                &copy;2026 Tim TI BPS Sorsel with
                 <svg role="img" aria-label="hati" viewBox="0 0 24 24" fill="currentColor" class="inline w-3.5 h-3.5 align-text-bottom text-red-500"><path d="M12 21s-7.5-4.6-10-9.3C.4 8.5 1.9 4.5 5.6 4c2.5-.3 4.7 1 6.4 3.3C13.7 5 15.9 3.7 18.4 4c3.7.5 5.2 4.5 3.6 7.7C19.5 16.4 12 21 12 21z"/></svg>
-                and coffee
+                and
                 <svg role="img" aria-label="kopi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline w-3.5 h-3.5 align-text-bottom text-peringatan"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/></svg>
             </footer>
         </div>

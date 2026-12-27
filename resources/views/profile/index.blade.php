@@ -2,7 +2,7 @@
 @section('title', 'Profil')
 
 @section('content')
-    <h1 class="text-xl font-bold text-teks mb-6">Profil Saya</h1>
+    <h2 class="text-xl font-bold text-teks mb-6">Profil Saya</h2>
 
     <div class="bg-permukaan rounded-xl shadow divide-y max-w-3xl">
         @php

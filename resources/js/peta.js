@@ -9,6 +9,9 @@ window.Alpine.data('filterWilayah', () => ({
             if (s.value || s === semua[0]) params.set(s.name, s.value);
         }
 
+        const periode = document.getElementById('filter-periode').value;
+        if (periode) params.set('periode', periode);
+
         window.location.assign(`${this.$root.action}?${params}`);
     },
 
@@ -17,6 +20,15 @@ window.Alpine.data('filterWilayah', () => ({
         if (event.persisted) this.$root.reset();
     },
 }));
+
+/** Ganti periode tanpa mengubah pilihan wilayah. */
+document.getElementById('filter-periode').addEventListener('change', ({ target }) => {
+    const url = new URL(window.location);
+    url.searchParams.delete('page');
+    if (target.value) url.searchParams.set('periode', target.value);
+    else url.searchParams.delete('periode');
+    window.location.assign(url);
+});
 
 window.Alpine.data('batchPeta', () => ({
     terbuka: false,

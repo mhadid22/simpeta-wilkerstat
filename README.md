@@ -49,27 +49,49 @@ Test memakai database terpisah, `simpeta_wilkerstat_test`, yang **isinya dihapus
 php artisan test
 ```
 
-## 3. Memperbarui MFD dan SubSLS tiap semester
+## 3. Memperbarui SubSLS dan MFD tiap semester
 
-Administrator memperbarui data lewat menu **Master**:
+Administrator memperbarui data lewat menu **Master**. **Urutannya: Master SubSLS dulu, baru Master File Desa.**
 
-1. Di **Master File Desa**, klik **Unggah File MFD** dan pilih file semester baru.
+1. Di **Master SubSLS**, klik **Unggah File SubSLS** dan pilih file semester baru. File ini menentukan desa dan SubSLS
+   yang ada, sekaligus menghitung jumlah SLS, NonSLS, dan SubSLS per desa.
 2. Periksa pratinjaunya: jumlah baris baru, berubah, dihapus, dan ditolak.
 3. Centang pernyataan, lalu klik **Terapkan**.
-4. Ulangi di **Master SubSLS** untuk file SubSLS. MFD periode yang sama harus sudah ada.
+4. Ulangi di **Master File Desa** untuk file MFD. File ini hanya melengkapi desa yang sudah ada dengan Status Desa,
+   Status Pembentukan, klasifikasi, dan koordinat. Langkah ini tidak wajib, tetapi tanpanya kedua status tampil `-`.
 
 Nama file menentukan periode, dengan pola `{jenis}_{tahun 2 digit}_{semester}_{kode kabupaten}.xlsx`:
 
-| File | Halaman | Periode |
-|---|---|---|
-| `mfd_26_1_9203.xlsx` | Master File Desa | 2026 Semester 1 |
-| `msubsls_26_1_9203.xlsx` | Master SubSLS | 2026 Semester 1 |
+| Urutan | File | Halaman | Periode |
+|---|---|---|---|
+| 1 | `msubsls_26_1_9203.xlsx` | Master SubSLS | 2026 Semester 1 |
+| 2 | `mfd_26_1_9203.xlsx` | Master File Desa | 2026 Semester 1 |
 
-- **File adalah acuan untuk periodenya.** Baris yang tidak ada di file dihapus, dan nilai yang pernah diubah
-  manual ditimpa. Periode lain tidak berubah.
-- Menghapus desa ikut menghapus SubSLS di bawahnya. Peta dan berkasnya tetap disimpan.
+- **File SubSLS adalah acuan untuk periodenya.** Desa dan SubSLS yang tidak ada di file dihapus, dan nilai yang pernah
+  diubah manual ditimpa. Isian dari MFD pada desa yang bertahan tidak hilang. Periode lain tidak berubah.
+- **File MFD tidak membuat atau menghapus desa.** Bila nama kecamatan atau desa berbeda, nama dari MFD yang dipakai.
+- Peta dan berkasnya tetap disimpan walau SubSLS-nya dihapus.
 - File dengan baris yang ditolak tidak bisa diterapkan, karena baris itu akan dianggap tidak ada di file.
-- Beranda selalu memakai periode terbaru, jadi kelengkapan peta mulai dari 0% sampai peta periode baru masuk.
+- Beranda membuka periode terbaru, jadi kelengkapan peta mulai dari 0% sampai peta periode baru masuk. Periode lain
+  bisa dipilih di Beranda.
+
+### Kolom file
+
+Urutan kolom bebas. Kolom yang tidak disebut di sini diabaikan. Spesifikasinya ada di `App\Support\ImportSubSls` dan
+`App\Support\ImportMfd`.
+
+| File | Kolom wajib | Kolom opsional |
+|---|---|---|
+| SubSLS | `semester`, `idsubsls`, `nmkec`, `nmdesa`, `nmsls`, `jenis`, `jumlah_kk`, `jumlah_bstt`, `jumlah_bsbtt`, `jumlah_bsttk`, `jumlah_bku`, `jumlah_usaha`, `jumlah_muatan` | `kdprov`, `nmprov`, `kdkab`, `nmkab`, `kdsls`, `kdsubsls`, `nama_ketua`, `klas`, `dominan` |
+| MFD | `semester`, `iddesa`, `nmkec`, `nmdesa`, `status_desa`, `status_pem` | `kdprov`, `kdkab`, `klas`, `latitude`, `longitude` |
+
+- Sel `idsubsls` harus berformat **Teks**. Excel hanya menyimpan 15 digit angka, jadi sel berformat Angka ditolak.
+- Sel `jumlah_*` yang kosong dibaca 0. Isi lain harus bilangan bulat mulai dari 0.
+- `kdprov`, `kdkab`, `kdsls`, dan `kdsubsls` yang terisi harus cocok dengan kodenya.
+- `jml_sls`, `jml_nonsls`, dan `jml_subsls` di file MFD diabaikan. Jumlah SLS dan NonSLS dihitung dari kode SLS yang
+  berbeda di file SubSLS, karena satu SLS bisa terpecah menjadi beberapa SubSLS.
+- Nilai `jenis` yang sah: `SLS`, `NONSLS_PEMUKIMAN`, `NONSLS_BUKAN_PEMUKIMAN`, `NONSLS_PERTANIAN`,
+  `NONSLS_BUKAN_PERTANIAN`, dan `NONSLS` (dari periode 2025). Daftarnya ada di `MasterSubSls::JENIS`.
 
 Batasnya (5 MB, 5.000 baris) dan kode kabupaten ada di `config/atlas.php`. Di Master SubSLS, administrator juga
 bisa mengubah tujuh kolom jumlah per baris.
@@ -90,7 +112,7 @@ dari kode wilayah yang ada di data):
 php artisan import:wilkerstat
 ```
 
-Perintah ini memakai aturan yang sama dengan halaman unggah, dan **aman dijalankan berulang kali**. Bedanya, baris
+Perintah ini memakai urutan dan aturan yang sama dengan halaman unggah (SubSLS dulu, lalu MFD), dan **aman dijalankan berulang kali**. Bedanya, baris
 yang tidak ada di file dibiarkan kecuali Anda menambahkan `--hapus`. Kalau
 nanti Anda dapat file MFD/SubSLS periode baru, cukup timpa/tambahkan file di
 `database/imports/` lalu jalankan ulang, atau arahkan ke file lain:
@@ -112,8 +134,7 @@ tinggal tambahkan file JPG dengan pola nama `{idsubsls 16 digit}_WSS.jpg` ke fol
 `database/imports/peta/` (atau upload langsung lewat halaman Peta Wilkerstat sebagai
 admin) lalu jalankan ulang `import:wilkerstat` jika ditaruh di folder tersebut.
 
-Kode `idsubsls` di file Excel harus berformat **Text**. Excel hanya menyimpan 15 digit angka, sehingga baris
-yang berformat Number dilewati dengan peringatan.
+Baris yang tidak sah dilewati dengan peringatan.
 
 Peta yang diunggah lewat halaman Peta Wilkerstat memakai pola nama yang sama. Peta dengan kode dan periode
 yang sama digantikan.
@@ -200,7 +221,8 @@ di `localStorage` browser.
 
 ## 6. Saran Isi Halaman Beranda
 
-Beranda menampilkan angka periode terbaru, kelengkapan peta per kecamatan, dan daftar peta terbaru diunggah.
+Beranda menampilkan angka satu periode (bawaannya yang terbaru, bisa dipilih), kelengkapan peta per kecamatan,
+ringkasan semua periode, dan daftar peta terbaru diunggah.
 Beberapa ide tambahan yang bisa dipertimbangkan sesuai peran BPS:
 - Pengumuman/linimasa kegiatan sensus/survei yang sedang berjalan (SE2026, Susenas, dst).
 

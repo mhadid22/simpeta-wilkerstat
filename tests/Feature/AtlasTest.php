@@ -376,14 +376,12 @@ class AtlasTest extends TestCase
 
             return $path;
         };
-        $mfd = $tulis('mfd', [[
-            'semester' => '2025_2', 'iddesa' => '9101010001', 'nmprov' => 'PROV BARU', 'kdkab' => '01', 'nmkab' => 'KAB BARU',
-            'kdkec' => '010', 'nmkec' => 'KEC', 'kddesa' => '001', 'nmdesa' => 'DESA',
-        ]]);
-        $subsls = $tulis('subsls', [
-            ['semester' => '2025_2', 'idsubsls' => '9101010001000100', 'nmsls' => 'RT 1'],
-            ['semester' => '2025_2', 'idsubsls' => 9101010001000200, 'nmsls' => 'RT 2'],
-        ]);
+        $jumlah = array_fill_keys(MasterSubSls::JUMLAH, 0);
+        $baris = fn (string|int $kode, string $nama) => ['semester' => '2025_2', 'idsubsls' => $kode, 'nmprov' => 'PROV BARU',
+            'nmkab' => 'KAB BARU', 'nmkec' => 'KEC', 'nmdesa' => 'DESA', 'nmsls' => $nama, 'jenis' => 'SLS'] + $jumlah;
+        $subsls = $tulis('subsls', [$baris('9101010001000100', 'RT 1'), $baris(9101010001000200, 'RT 2')]);
+        $mfd = $tulis('mfd', [['semester' => '2025_2', 'iddesa' => '9101010001', 'nmkec' => 'KEC', 'nmdesa' => 'DESA',
+            'status_desa' => 'DEFINITIF', 'status_pem' => 'DESA']]);
         Wilayah::create(['kode_wilayah' => '9101', 'nama_wilayah' => 'KAB BARU', 'level' => 'kabupaten']); // import versi lama
 
         try {
@@ -410,8 +408,8 @@ class AtlasTest extends TestCase
         ] as $rute => $judul) {
             $this->get(route($rute))->assertOk()
                 ->assertSee("<title>ATLAS - {$judul}</title>", false)
-                ->assertSee("truncate\">{$judul}</p>", false)
-                ->assertSee('2026 Tim TI BPS Sorsel with love')
+                ->assertSee("truncate\">{$judul}</h1>", false)
+                ->assertSee('2026 Tim TI BPS Sorsel with')
                 ->assertDontSee('SIMPETA Wilkerstat');
         }
     }

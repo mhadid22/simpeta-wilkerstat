@@ -23,7 +23,18 @@
     </form>
 
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <p class="text-sm text-teks-2">{{ $petaList ? $petaList->total().' peta' : '' }}</p>
+        <div class="flex items-center gap-3 text-sm text-teks-2">
+            <label class="flex items-center gap-2">
+                Periode
+                <select id="filter-periode" autocomplete="off" class="border rounded-lg px-3 py-2 text-sm">
+                    <option value="">Semua periode</option>
+                    @foreach ($periodeOptions as $nilai => $label)
+                        <option value="{{ $nilai }}" @selected($nilai === $dipilih)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <p>{{ $petaList ? $petaList->total().' peta' : '' }}</p>
+        </div>
 
         <div class="flex flex-wrap gap-2">
             @unless (auth()->user()->isViewer())
@@ -88,7 +99,7 @@
             </div>
         @empty
             <div class="col-span-full text-center text-teks-2 py-16 bg-permukaan rounded-xl shadow">
-                {{ $petaList ? 'Belum ada peta untuk wilayah ini.' : 'Pilih provinsi untuk menampilkan peta.' }}
+                {{ $petaList ? 'Belum ada peta untuk wilayah ini'.($dipilih ? " pada periode {$periodeOptions[$dipilih]}" : '').'.' : 'Pilih provinsi untuk menampilkan peta.' }}
             </div>
         @endforelse
     </div>
