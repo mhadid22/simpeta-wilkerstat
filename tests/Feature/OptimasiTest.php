@@ -193,8 +193,9 @@ class OptimasiTest extends TestCase
     {
         $this->buatInduk();
         $mfd = $this->buatDesa('9203010001', []);
+        Wilayah::whereKey($mfd->wilayah_id)->update(['nama_wilayah' => "x'; alert(1); '"]);
         PetaWilkerstat::create([
-            'wilayah_id' => $mfd->wilayah_id, 'nama_kegiatan' => "x'; alert(1); '", 'nama_file' => 'a.pdf',
+            'wilayah_id' => $mfd->wilayah_id, 'nama_file' => "x'; alert(1); '.pdf",
             'path_file' => 'peta-wilkerstat/a.pdf', 'jenis_file' => 'pdf', 'tahun' => 2025, 'semester' => '2',
         ]);
         User::factory()->create(['name' => "O'); alert(1); ('"]);

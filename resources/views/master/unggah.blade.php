@@ -22,19 +22,18 @@
                     ? 'Unggah Master SubSLS lebih dulu, lalu file ini untuk melengkapi status desa.'
                     : 'Unggah file ini lebih dulu. Setelah itu unggah file MFD untuk melengkapi status desa.' }}
             </p>
-            <div>
-                <label for="unggah-file" class="block text-sm text-teks-2 mb-1">File Excel (.xlsx)</label>
-                <input id="unggah-file" type="file" name="file" required accept=".xlsx" @change="galat = ''" class="w-full text-sm">
-                <p class="text-xs text-teks-2 mt-2">
+            <x-pilih-berkas id="unggah-file" name="file" label="File Excel (.xlsx)" accept=".xlsx"
+                            :maks-kb="config('atlas.unggah_master.maks_kb')" @berkas="galat = ''">
+                <p>
                     Nama file menentukan periode, contoh <code>{{ $contoh }}</code> untuk 2026 Semester 1.
                     Maksimal {{ round(config('atlas.unggah_master.maks_kb') / 1024) }} MB dan
                     {{ number_format(config('atlas.unggah_master.maks_baris'), 0, ',', '.') }} baris.
                 </p>
-                <p class="text-xs text-teks-2 mt-2 break-words">
+                <p class="break-words">
                     Kolom wajib: {{ implode(', ', $wajib) }}.
                     @unless ($mfd) Sel <code>idsubsls</code> harus berformat Teks. @endunless
                 </p>
-            </div>
+            </x-pilih-berkas>
             <div class="flex justify-end gap-2">
                 <button type="button" @click="terbuka = false" class="px-4 py-2 text-sm rounded-lg border">Batal</button>
                 <button type="submit" :disabled="memuat" x-text="memuat ? 'Memeriksa…' : 'Periksa File'"

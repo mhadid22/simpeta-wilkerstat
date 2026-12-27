@@ -15,13 +15,13 @@
                 Isi daftar kode peta di template, lalu unggah di sini.
                 <a href="{{ route('peta.batch.template') }}" class="text-tautan font-medium hover:underline">Unduh Template</a>
             </p>
-            <div>
-                <label for="batch-file" class="block text-sm text-teks-2 mb-1">File Excel (.xlsx)</label>
-                <input id="batch-file" type="file" name="file" required accept=".xlsx" @change="galat = ''" class="w-full text-sm">
-                <p class="text-xs text-teks-2 mt-1">
-                    Maksimal {{ config('atlas.batch.maks_peta') }} peta atau {{ config('atlas.batch.maks_mb') }} MB per unduhan.
+            <x-pilih-berkas id="batch-file" name="file" label="File Excel (.xlsx)" accept=".xlsx"
+                            :maks-kb="config('atlas.batch.maks_excel_kb')" @berkas="galat = ''">
+                <p>
+                    Format .xlsx, maksimal {{ round(config('atlas.batch.maks_excel_kb') / 1024) }} MB.
+                    Satu unduhan berisi paling banyak {{ config('atlas.batch.maks_peta') }} peta atau {{ config('atlas.batch.maks_mb') }} MB.
                 </p>
-            </div>
+            </x-pilih-berkas>
             <p x-show="galat" x-text="galat" role="alert"
                class="bg-bahaya-latar border border-bahaya/40 text-bahaya text-sm rounded-lg px-3 py-2"></p>
             <div class="flex justify-end gap-2">

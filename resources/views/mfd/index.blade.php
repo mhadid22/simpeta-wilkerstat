@@ -7,8 +7,8 @@
         @include('master.periode')
         @if (auth()->user()->isAdministrator())
             <button type="button" @click="$dispatch('buka-unggah')"
-                    class="bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat whitespace-nowrap">
-                Unggah File MFD
+                    class="inline-flex items-center gap-2 bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat whitespace-nowrap">
+                <x-ikon.unggah /> Unggah File MFD
             </button>
         @endif
     </div>

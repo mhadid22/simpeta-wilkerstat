@@ -28,16 +28,16 @@
                 @php
                     // Item dengan 'children' menjadi grup yang bisa dibuka dan ditutup
                     $menu = [
-                        ['route' => 'home', 'icon' => '🏠', 'label' => 'Beranda'],
-                        ['route' => 'peta.index', 'icon' => '🗺️', 'label' => 'Peta Wilkerstat'],
-                        ['icon' => '📄', 'label' => 'Master', 'children' => [
+                        ['route' => 'home', 'icon' => 'rumah', 'label' => 'Beranda'],
+                        ['route' => 'peta.index', 'icon' => 'peta', 'label' => 'Peta Wilkerstat'],
+                        ['icon' => 'lapisan', 'label' => 'Master', 'children' => [
                             ['route' => 'mfd.index', 'label' => 'Master File Desa'],
                             ['route' => 'subsls.index', 'label' => 'Master SubSLS'],
                         ]],
-                        ['route' => 'profile.index', 'icon' => '👤', 'label' => 'Profil'],
+                        ['route' => 'profile.index', 'icon' => 'pengguna', 'label' => 'Profil'],
                     ];
                     if (auth()->user()->isAdministrator()) {
-                        $menu[] = ['route' => 'pengaturan.index', 'icon' => '⚙️', 'label' => 'Pengaturan'];
+                        $menu[] = ['route' => 'pengaturan.index', 'icon' => 'pengaturan', 'label' => 'Pengaturan'];
                     }
                     $kelasItem = 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ';
                     $kelasAktif = fn (bool $aktif) => $aktif ? 'bg-hijau text-white' : 'text-slate-300 hover:bg-white/10';
@@ -50,11 +50,11 @@
                             <button type="button" title="{{ $item['label'] }}" aria-controls="menu-{{ $loop->index }}"
                                     :aria-expanded="buka && sidebarOpen"
                                     @click="buka = sidebarOpen ? !buka : true; sidebarOpen = true"
-                                    :class="!sidebarOpen && @js($grupAktif) ? 'bg-hijau text-white' : 'text-slate-300 hover:bg-white/10'"
+                                    :class="[!sidebarOpen && 'justify-center', !sidebarOpen && @js($grupAktif) ? 'bg-hijau text-white' : 'text-slate-300 hover:bg-white/10']"
                                     class="{{ $kelasItem }} w-full">
-                                <span aria-hidden="true">{{ $item['icon'] }}</span>
+                                <x-dynamic-component :component="'ikon.'.$item['icon']" class="w-5 h-5 shrink-0" />
                                 <span x-show="sidebarOpen" class="flex-1 text-left whitespace-nowrap">{{ $item['label'] }}</span>
-                                <svg x-show="sidebarOpen" :class="buka && 'rotate-180'" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 transition"><path d="m6 9 6 6 6-6"/></svg>
+                                <x-ikon.panah-bawah x-show="sidebarOpen" x-bind:class="buka && 'rotate-180'" class="transition" />
                             </button>
                             <div id="menu-{{ $loop->index }}" x-show="buka && sidebarOpen" @unless ($grupAktif) x-cloak @endunless class="mt-1 space-y-1 pl-8">
                                 @foreach ($item['children'] as $anak)
@@ -66,9 +66,9 @@
                         </div>
                     @else
                         @php($aktif = request()->routeIs($item['route']))
-                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" @if ($aktif) aria-current="page" @endif
+                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" :class="!sidebarOpen && 'justify-center'" @if ($aktif) aria-current="page" @endif
                            class="{{ $kelasItem }} {{ $kelasAktif($aktif) }}">
-                            <span aria-hidden="true">{{ $item['icon'] }}</span>
+                            <x-dynamic-component :component="'ikon.'.$item['icon']" class="w-5 h-5 shrink-0" />
                             <span x-show="sidebarOpen" class="whitespace-nowrap">{{ $item['label'] }}</span>
                         </a>
                     @endif
@@ -82,9 +82,9 @@
             {{-- Topbar --}}
             <header class="bg-permukaan border-b px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button @click="sidebarOpen = !sidebarOpen" aria-label="Buka atau tutup menu"
-                            class="text-teks-2 hover:text-teks text-xl">
-                        ☰
+                    <button @click="sidebarOpen = !sidebarOpen" aria-label="Buka atau tutup menu" title="Buka atau tutup menu"
+                            class="p-1 text-teks-2 hover:text-teks">
+                            <x-ikon.menu class="w-5 h-5" />
                     </button>
                     <h1 class="font-semibold text-teks truncate">@yield('title', 'Beranda')</h1>
                 </div>

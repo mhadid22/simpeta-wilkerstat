@@ -3,7 +3,8 @@ function tampilkan() {
     const { pilihan, gelap } = window.terapkanTema();
 
     for (const tombol of document.querySelectorAll('[data-tema-ganti]')) {
-        tombol.setAttribute('aria-label', gelap ? 'Ganti ke mode terang' : 'Ganti ke mode gelap');
+        tombol.title = gelap ? 'Ganti ke mode terang' : 'Ganti ke mode gelap';
+        tombol.setAttribute('aria-label', tombol.title);
         tombol.setAttribute('aria-pressed', gelap);
     }
     for (const tombol of document.querySelectorAll('[data-tema-pilih]')) {

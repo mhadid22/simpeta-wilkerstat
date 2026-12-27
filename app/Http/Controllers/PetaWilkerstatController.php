@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PeriksaPetaRequest;
 use App\Http\Requests\StorePetaWilkerstatRequest;
 use App\Models\MasterFileDesa;
 use App\Models\PetaWilkerstat;
 use App\Support\FilterWilayah;
 use App\Support\PetaThumbnail;
+use App\Support\UnggahPeta;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -34,17 +38,30 @@ class PetaWilkerstatController extends Controller
             ->paginate(config('atlas.peta_per_halaman'))
             ->withQueryString();
 
-        // Isian awal form unggah
-        $periode = MasterFileDesa::orderByDesc('tahun')->orderByDesc('semester')->first(['tahun', 'semester']);
+        // Isian awal form unggah: periode yang sedang dilihat, atau periode Master terbaru
+        $periode = $dipilih
+            ? array_combine(['tahun', 'semester'], explode('_', $dipilih))
+            : (MasterFileDesa::orderByDesc('tahun')->orderByDesc('semester')->first(['tahun', 'semester'])?->only('tahun', 'semester')
+                ?? ['tahun' => now()->year, 'semester' => '1']);
 
         return view('peta.index', compact('filter', 'petaList', 'periode', 'periodeOptions', 'dipilih'));
     }
 
+    /** Tahap 1 unggah: status tiap berkas dari nama dan ukurannya, sebelum isinya dikirim. */
+    public function periksa(PeriksaPetaRequest $request): JsonResponse
+    {
+        return response()->json(['berkas' => UnggahPeta::periksa(
+            $request->validated('berkas'),
+            (int) $request->validated('tahun'),
+            (string) $request->validated('semester'),
+        )]);
+    }
+
     /**
-     * SubSLS dikenali dari nama file. Peta dengan kode dan periode yang sama digantikan,
+     * Tahap 2, dipanggil sekali per berkas. SubSLS dikenali dari nama file. Peta dengan kode dan periode yang sama digantikan,
      * sama seperti import:wilkerstat.
      */
-    public function store(StorePetaWilkerstatRequest $request): RedirectResponse
+    public function store(StorePetaWilkerstatRequest $request): RedirectResponse|JsonResponse
     {
         $file = $request->file('file_peta');
         $subSls = $request->subSls();
@@ -63,14 +80,13 @@ class PetaWilkerstatController extends Controller
         );
 
         if ($path === false) {
-            return back()->withErrors(['file_peta' => 'File peta gagal disimpan. Coba lagi.']);
+            throw ValidationException::withMessages(['file_peta' => 'File peta gagal disimpan. Coba lagi.']);
         }
 
         $diganti = $peta->exists;
         $peta->fill([
             'wilayah_id'        => $subSls->masterFileDesa->wilayah_id,
             'master_sub_sls_id' => $subSls->id,
-            'nama_kegiatan'     => $request->validated('nama_kegiatan'),
             'nama_file'         => $file->getClientOriginalName(),
             'path_file'         => $path,
             'jenis_file'        => $file->extension() === 'pdf' ? 'pdf' : 'jpeg',
@@ -89,7 +105,11 @@ class PetaWilkerstatController extends Controller
 
         PetaThumbnail::buat($path);
 
-        return back()->with('status', "Peta {$idsubsls} berhasil ".($diganti ? 'diperbarui.' : 'diunggah.'));
+        $pesan = "Peta {$idsubsls} berhasil ".($diganti ? 'diperbarui.' : 'diunggah.');
+
+        return $request->expectsJson()
+            ? response()->json(['status' => $diganti ? 'diganti' : 'berhasil', 'pesan' => $pesan])
+            : back()->with('status', $pesan);
     }
 
     public function download(PetaWilkerstat $peta): StreamedResponse

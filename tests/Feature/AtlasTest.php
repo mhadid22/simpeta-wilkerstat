@@ -149,6 +149,8 @@ class AtlasTest extends TestCase
         $this->post(route('peta.batch.unduh'), ['token' => str_repeat('x', 40)])->assertStatus($unduh ? 302 : 403);
 
         $this->post(route('peta.store'))->assertStatus($kelola ? 302 : 403);
+        $this->postJson(route('peta.unggah.periksa'))->assertStatus($kelola ? 422 : 403);
+        $this->assertSame($kelola, str_contains($halaman->content(), 'aria-label="Hapus peta '.self::A.'"'));
         $this->delete(route('peta.destroy', $peta))->assertStatus($kelola ? 302 : 403);
     }
 
@@ -242,6 +244,106 @@ class AtlasTest extends TestCase
         $this->assertSame(1, PetaWilkerstat::where('idsubsls', self::A)->count());
         Storage::disk(PetaWilkerstat::DISK)->assertMissing($lama->path_file);
         Storage::disk(PetaWilkerstat::DISK)->assertExists($lama->refresh()->path_file);
+    }
+
+    /** @param list<string|array{string, int}> $berkas nama, atau [nama, ukuran] */
+    private function periksaUnggah(array $berkas, int|string $tahun = 2025, string $semester = '2'): TestResponse
+    {
+        return $this->postJson(route('peta.unggah.periksa'), compact('tahun', 'semester') + [
+            'berkas' => array_map(fn ($b) => ['nama' => ((array) $b)[0], 'ukuran' => ((array) $b)[1] ?? 1000], $berkas),
+        ]);
+    }
+
+    public function test_periksa_unggah_memberi_status_tiap_berkas_tanpa_menyimpan(): void
+    {
+        $this->masuk('administrator');
+        $this->buatSubSls(self::B, 2026);
+        $jumlah = PetaWilkerstat::count();
+
+        $jawaban = $this->periksaUnggah([
+            self::TANPA_PETA.'_WSS.jpg', self::A.'_WSS.PNG', self::TANPA_PETA.'_revisi.pdf', '9999999999999999_WSS.jpg',
+            'peta.jpg', self::B.'_WSS.docx', [self::B.'_WSS.jpg', 21 * 1024 * 1024], self::B.'1_WSS.jpg',
+        ])->assertOk();
+
+        $this->assertSame(
+            ['baru', 'menimpa', 'ditolak', 'diabaikan', 'ditolak', 'ditolak', 'ditolak', 'ditolak'],
+            $jawaban->json('berkas.*.status'),
+        );
+        $this->assertStringContainsString(self::TANPA_PETA.'_WSS.jpg', $jawaban->json('berkas.2.catatan'));
+        $this->assertSame('Kode 9999999999999999 tidak ada di periode 2025 Semester 2. Peta diabaikan dan tidak diunggah.', $jawaban->json('berkas.3.catatan'));
+
+        // Periode lain tidak dicari: A hanya ada di 2025, dan peta B milik 2025 tidak dihitung menimpa
+        $this->assertSame(['diabaikan', 'baru'], $this->periksaUnggah([self::A.'_WSS.jpg', self::B.'_WSS.jpg'], 2026)->json('berkas.*.status'));
+        $this->assertSame($jumlah, PetaWilkerstat::count());
+    }
+
+    public function test_periksa_unggah_menegakkan_batas(): void
+    {
+        config(['atlas.unggah_peta.maks_berkas' => 3, 'atlas.unggah_peta.maks_total_mb' => 2]);
+        $this->masuk('administrator');
+        $mb = 1024 * 1024;
+
+        $this->periksaUnggah(['a.jpg', 'b.jpg', 'c.jpg'])->assertOk();
+        $this->periksaUnggah(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'])->assertJsonPath('message', fn ($p) => str_starts_with($p, 'Maksimal 3 berkas'));
+        $this->periksaUnggah([['a.jpg', $mb], ['b.jpg', $mb]])->assertOk();
+        $this->periksaUnggah([['a.jpg', $mb], ['b.jpg', $mb + 1]])->assertJsonPath('message', fn ($p) => str_starts_with($p, 'Total ukuran berkas maksimal 2 MB'));
+        $this->periksaUnggah([])->assertJsonPath('message', 'Pilih berkas peta terlebih dulu.');
+
+        foreach ([2019, 2101, 'x', ''] as $tahun) {
+            $this->periksaUnggah(['a.jpg'], $tahun)->assertStatus(422)->assertJsonPath('message', 'Pilih tahun 2020 sampai 2100.');
+        }
+        $this->periksaUnggah(['a.jpg'], 2100, '1')->assertOk();
+        $this->periksaUnggah(['a.jpg'], 2025, '3')->assertJsonPath('message', 'Pilih semester 1 atau 2.');
+    }
+
+    public function test_unggah_per_berkas_ketat_pada_periode_dan_menjawab_json(): void
+    {
+        $this->masuk('administrator');
+        $this->buatSubSls(self::B, 2026);
+        $disk = Storage::disk(PetaWilkerstat::DISK);
+        $unggah = fn (string $nama, int $tahun, ?UploadedFile $file = null) => $this->postJson(route('peta.store'), [
+            'tahun' => $tahun, 'semester' => '2', 'file_peta' => $file ?? UploadedFile::fake()->image($nama, 50, 50),
+        ]);
+
+        // Kode hanya ada di 2025: tidak dipaksakan ke 2026
+        $unggah(self::A.'_WSS.jpg', 2026)->assertStatus(422)
+            ->assertJsonPath('errors.file_peta.0', 'Kode '.self::A.' tidak ada di periode 2026 Semester 2. Peta diabaikan dan tidak diunggah.');
+        $this->assertSame(0, PetaWilkerstat::where('tahun', 2026)->count());
+        $unggah(self::A.'_WSS.jpg', 2019)->assertJsonValidationErrors(['tahun' => 'Pilih tahun 2020 sampai 2100.']);
+        $unggah('', 2025, UploadedFile::fake()->create(self::A.'_WSS.jpg', 21 * 1024, 'image/jpeg'))->assertJsonValidationErrors('file_peta');
+
+        $lama = PetaWilkerstat::firstWhere('idsubsls', self::B);
+        $unggah(self::B.'_WSS.jpg', 2026)->assertOk()->assertJsonPath('status', 'berhasil');
+        $unggah(self::B.'_WSS.png', 2026)->assertOk()->assertJsonPath('status', 'diganti');
+
+        // Tidak ada berkas yatim, dan peta periode lain tidak berubah
+        $this->assertSame(['peta-wilkerstat/2026_2/'.self::B.'_WSS.png'], $disk->files('peta-wilkerstat/2026_2'));
+        $this->assertCount(1, $disk->files('peta-wilkerstat/thumbs/2026_2'));
+        $this->assertSame('ISI '.self::B, $disk->get($lama->refresh()->path_file));
+        $this->assertEquals([2025, 2026], PetaWilkerstat::where('idsubsls', self::B)->orderBy('tahun')->pluck('tahun')->all());
+    }
+
+    public function test_laju_unggah_dibatasi_per_pengguna(): void
+    {
+        config(['atlas.unggah_peta.per_menit' => 2]);
+        $this->masuk('administrator');
+        $this->postJson(route('peta.store'))->assertStatus(422);
+        $this->postJson(route('peta.store'))->assertStatus(422);
+        $this->postJson(route('peta.store'))->assertStatus(429)->assertHeader('Retry-After');
+
+        $this->masuk('administrator');
+        $this->postJson(route('peta.store'))->assertStatus(422);
+    }
+
+    public function test_periode_bawaan_form_unggah(): void
+    {
+        $this->masuk('administrator');
+        $this->buatSubSls(self::B, 2026);
+        $periode = fn (array $query) => $this->get(route('peta.index', $query))->assertOk()
+            ->assertDontSee('Nama Kegiatan')->assertSee('Tahun tidak ditemukan')->viewData('periode');
+
+        $this->assertEquals(['tahun' => 2026, 'semester' => '2'], $periode([]));
+        $this->assertEquals(['tahun' => 2025, 'semester' => '1'], $periode(['periode' => '2025_1']));
     }
 
     // ---------- Batch ----------

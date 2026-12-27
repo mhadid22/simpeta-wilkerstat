@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 430">
+  <title>ATLAS — Arsip Terpadu Layout dan Aktualisasi Spasial — BPS Kabupaten Sorong Selatan</title>
+  <rect width="1500" height="430" rx="24" fill="#FFFFFF"/>
+  <g transform="translate(24 10) scale(.78)">
+  <title>ATLAS — Arsip Terpadu Layout dan Aktualisasi Spasial</title>
+  <rect width="512" height="512" rx="92" fill="none"/>
+  <path d="M92 390 L218 105 Q228 82 250 82 L292 82 Q314 82 324 105 L438 390 L354 390 L276 196 L180 390 Z" fill="#123B63"/>
+  <path d="M72 302 C130 350 340 334 438 204 C468 165 438 122 370 116" fill="none" stroke="#25834A" stroke-width="25" stroke-linecap="round"/>
+  <path d="M180 347 L256 310 L333 347 L256 386 Z" fill="#25834A" stroke="#123B63" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M194 390 L256 421 L318 390" fill="none" stroke="#123B63" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M206 423 L256 448 L306 423" fill="none" stroke="#123B63" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M256 128 C218 128 190 157 190 193 C190 244 256 294 256 294 C256 294 322 244 322 193 C322 157 294 128 256 128 Z" fill="#F2A51A" stroke="#FFFFFF" stroke-width="11"/>
+  <circle cx="256" cy="192" r="23" fill="#FFFFFF"/>
+</g>
+  <path d="M450 70 V360" stroke="#25834A" stroke-width="7"/>
+  <text x="510" y="208" font-family="Arial, Helvetica, sans-serif" font-size="166" font-weight="800" letter-spacing="3" fill="#123B63">ATLAS</text>
+  <text x="520" y="280" font-family="Arial, Helvetica, sans-serif" font-size="43" font-weight="700" fill="#123B63">Arsip Terpadu Layout dan Aktualisasi Spasial</text>
+  <path d="M520 328 H650 M1360 328 H1480" stroke="#25834A" stroke-width="6"/>
+  <text x="675" y="343" font-family="Arial, Helvetica, sans-serif" font-size="35" letter-spacing="2" fill="#36536D">BPS Kabupaten Sorong Selatan</text>
+</svg>

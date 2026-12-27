@@ -10,8 +10,13 @@
     };
     window.terapkanTema();
 </script>
-{{-- Ikon tab mengikuti tema browser, bukan tombol tema aplikasi --}}
-<link rel="icon" href="/favicon.ico" sizes="32x32">
-<link rel="icon" type="image/svg+xml" href="{{ asset('branding/atlas/light/atlas-favicon.svg') }}" media="(prefers-color-scheme: light)">
-<link rel="icon" type="image/svg+xml" href="{{ asset('branding/atlas/dark/atlas-favicon-dark.svg') }}" media="(prefers-color-scheme: dark)">
-<link rel="apple-touch-icon" href="{{ asset('branding/atlas/png/apple-touch-icon.png') }}">
+{{-- Ikon tab mengikuti tema browser, bukan tombol tema aplikasi. Browser menyimpan favicon jauh lebih lama
+     daripada halaman, jadi URL-nya diberi versi supaya diambil ulang saat berkasnya berubah. --}}
+@php($ikonTab = fn (string $berkas) => asset($berkas).'?v='.filemtime(public_path($berkas)))
+<link rel="icon" href="{{ $ikonTab('favicon.ico') }}" sizes="32x32">
+@foreach ([16, 32, 48, 192] as $px)
+<link rel="icon" type="image/png" href="{{ $ikonTab("branding/atlas/png/favicon-{$px}.png") }}" sizes="{{ $px }}x{{ $px }}">
+@endforeach
+<link rel="icon" type="image/svg+xml" href="{{ $ikonTab('branding/atlas/light/atlas-favicon.svg') }}" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="{{ $ikonTab('branding/atlas/dark/atlas-favicon-dark.svg') }}" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="{{ $ikonTab('branding/atlas/png/apple-touch-icon.png') }}">
