@@ -165,7 +165,6 @@ class ImportWilkerstatData extends Command
                 [
                     'wilayah_id'        => $mfd->wilayah_id,
                     'master_sub_sls_id' => $subSls->id,
-                    'nama_kegiatan'     => 'WSS', // Wilayah Kerja Statistik SubSLS - sesuaikan bila perlu
                     'nama_file'         => $filename,
                     'path_file'         => $storedPath,
                     'jenis_file'        => 'jpeg',

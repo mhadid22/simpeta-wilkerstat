@@ -3,8 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\MasterSubSls;
-use Closure;
+use App\Support\UnggahPeta;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class StorePetaWilkerstatRequest extends FormRequest
 {
@@ -17,48 +18,68 @@ class StorePetaWilkerstatRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'nama_kegiatan' => ['nullable', 'string', 'max:100'],
-            'file_peta'     => ['bail', 'required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:20480', $this->kodeDikenal(...)], // maks 20MB
-            'tahun'         => ['required', 'digits:4', 'integer', 'min:2000', 'max:2100'],
-            'semester'      => ['required', 'in:1,2'],
+        return self::aturanPeriode() + [
+            'file_peta' => ['bail', 'required', 'file', 'mimes:'.implode(',', UnggahPeta::EKSTENSI), 'max:'.UnggahPeta::maksKb()],
         ];
     }
 
     public function messages(): array
     {
-        return [
-            'file_peta.required'  => 'File peta wajib diunggah.',
-            'file_peta.uploaded'  => 'File peta gagal diunggah. Ukurannya mungkin melebihi batas server.',
-            'file_peta.mimes'     => 'File peta harus berformat JPG, PNG, atau PDF.',
-            'file_peta.max'       => 'Ukuran file peta maksimal 20MB.',
+        return self::pesanPeriode() + [
+            'file_peta.required' => 'File peta wajib diunggah.',
+            'file_peta.uploaded' => 'File peta gagal diunggah. Ukurannya mungkin melebihi batas server.',
+            'file_peta.mimes' => 'File peta harus berformat JPG, PNG, atau PDF.',
+            'file_peta.max' => 'Ukuran file peta maksimal '.UnggahPeta::maksTeks().'.',
         ];
     }
 
-    /** SubSLS dari kode di nama file; periode yang diisi diutamakan, lalu yang terbaru. */
+    /** @return array<string, list<string>> */
+    public static function aturanPeriode(): array
+    {
+        return [
+            'tahun' => ['bail', 'required', 'digits:4', 'integer', 'between:'.config('atlas.tahun_min').','.config('atlas.tahun_maks')],
+            'semester' => ['bail', 'required', 'in:1,2'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function pesanPeriode(): array
+    {
+        return [
+            'tahun.*' => 'Pilih tahun '.config('atlas.tahun_min').' sampai '.config('atlas.tahun_maks').'.',
+            'semester.*' => 'Pilih semester 1 atau 2.',
+        ];
+    }
+
+    /** SubSLS dari kode di nama file, hanya pada periode yang dipilih. */
     public function subSls(): MasterSubSls
     {
         return $this->subSls;
     }
 
-    private function kodeDikenal(string $atribut, mixed $file, Closure $gagal): void
+    /** @return list<callable> */
+    public function after(): array
     {
-        if (! preg_match('/^(\d{16})_/', $file->getClientOriginalName(), $m)) {
-            $gagal('Nama file harus diawali kode SubSLS 16 digit, contoh: 9203140001000100_WSS.jpg.');
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
 
-            return;
-        }
+            $kode = UnggahPeta::kode($this->file('file_peta')->getClientOriginalName());
 
-        $this->subSls = MasterSubSls::with('masterFileDesa')->where('idsubsls', $m[1])->get()
-            ->sortByDesc(fn ($s) => [
-                $s->masterFileDesa->tahun == $this->input('tahun') && $s->masterFileDesa->semester == $this->input('semester'),
-                $s->masterFileDesa->tahun,
-                $s->masterFileDesa->semester,
-            ])
-            ->first();
+            if ($kode === null) {
+                $validator->errors()->add('file_peta', UnggahPeta::pesanTanpaKode());
 
-        if (! $this->subSls) {
-            $gagal("Kode {$m[1]} pada nama file tidak ada di Master SubSLS.");
-        }
+                return;
+            }
+
+            $this->subSls = MasterSubSls::with('masterFileDesa')->where('idsubsls', $kode)
+                ->whereRelation('masterFileDesa', fn ($m) => $m->where('tahun', $this->input('tahun'))->where('semester', $this->input('semester')))
+                ->first();
+
+            if (! $this->subSls) {
+                $validator->errors()->add('file_peta', UnggahPeta::pesanDiabaikan($kode, $this->input('tahun'), $this->input('semester')));
+            }
+        }];
     }
 }

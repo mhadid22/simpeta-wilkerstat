@@ -12,6 +12,21 @@ return [
 
     'peta_per_halaman' => 24,
 
+    // Pilihan tahun saat mengunggah peta
+    'tahun_min' => 2020,
+    'tahun_maks' => 2100,
+
+    /*
+    | Unggah Peta massal. Browser mengirim satu berkas per permintaan secara berurutan, jadi upload_max_filesize
+    | cukup sebesar maks_mb dan post_max_size sedikit di atasnya.
+    */
+    'unggah_peta' => [
+        'maks_berkas' => (int) env('UNGGAH_PETA_MAKS_BERKAS', 50),
+        'maks_mb' => (int) env('UNGGAH_PETA_MAKS_MB', 20),
+        'maks_total_mb' => (int) env('UNGGAH_PETA_MAKS_TOTAL_MB', 250),
+        'per_menit' => (int) env('UNGGAH_PETA_PER_MENIT', 60),
+    ],
+
     /*
     | Unduh Batch Peta. Satu peta berukuran 2-4 MB. Bila batas dinaikkan, sesuaikan juga
     | max_execution_time dan ruang folder sementara di server.

@@ -2,7 +2,7 @@
 @section('title', 'Peta Wilkerstat')
 
 @section('content')
-<div x-data="{ modalOpen: false, modalSrc: '', modalTitle: '', modalPdf: false, uploadOpen: false }">
+<div x-data="{ modalOpen: false, modalSrc: '', modalTitle: '', modalPdf: false, hapus: null }">
 
     {{-- Filter wilayah bertingkat + tombol aksi --}}
     <form method="GET" action="{{ route('peta.index') }}" autocomplete="off"
@@ -39,15 +39,15 @@
         <div class="flex flex-wrap gap-2">
             @unless (auth()->user()->isViewer())
                 <button type="button" @click="$dispatch('buka-batch')"
-                        class="inline-flex items-center gap-1 bg-hijau text-white rounded-lg px-4 py-2 text-sm hover:bg-hijau-kuat">
-                    ⬇️ Unduh Batch Peta
+                        class="inline-flex items-center gap-2 bg-hijau text-white rounded-lg px-4 py-2 text-sm hover:bg-hijau-kuat">
+                    <x-ikon.unduh /> Unduh Batch Peta
                 </button>
             @endunless
 
             @if (auth()->user()->isAdministrator())
-                <button type="button" @click="uploadOpen = true"
-                        class="inline-flex items-center gap-1 bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat">
-                    ⬆️ Unggah Peta
+                <button type="button" @click="$dispatch('buka-unggah-peta')"
+                        class="inline-flex items-center gap-2 bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat">
+                    <x-ikon.unggah /> Unggah Peta
                 </button>
             @endif
         </div>
@@ -59,7 +59,7 @@
             <div class="bg-permukaan rounded-xl shadow overflow-hidden">
                 <button type="button" class="w-full block"
                         data-src="{{ $peta->url }}"
-                        data-judul="{{ $peta->idsubsls }} {{ $peta->wilayah->nama_wilayah }} - {{ $peta->nama_kegiatan ?? 'Umum' }}"
+                        data-judul="{{ $peta->idsubsls }} {{ $peta->wilayah->nama_wilayah }} · {{ $peta->periode }}"
                         data-pdf="{{ $peta->jenis_file === 'pdf' ? '1' : '' }}"
                         @click="modalSrc = $el.dataset.src; modalTitle = $el.dataset.judul; modalPdf = !!$el.dataset.pdf; modalOpen = true">
                     @if ($peta->jenis_file === 'pdf')
@@ -78,21 +78,22 @@
                     <p class="font-semibold text-teks text-sm">{{ $peta->wilayah->nama_wilayah }}</p>
                     <p class="font-mono text-xs text-teks">{{ $peta->idsubsls ?? 'Tanpa kode SubSLS' }}</p>
                     <p class="text-xs text-teks-2 mb-3">
-                        {{ $peta->nama_kegiatan ?? 'Umum' }} · TW {{ $peta->tahun }}/{{ $peta->semester }}
+                        {{ $peta->periode }}
                     </p>
                     <div class="flex justify-between items-center">
                         @unless (auth()->user()->isViewer())
                             <a href="{{ route('peta.download', $peta) }}"
-                               class="text-xs bg-hijau text-white px-3 py-1.5 rounded-lg hover:bg-hijau-kuat">
-                                ⬇ Unduh
+                               class="inline-flex items-center gap-1.5 text-xs bg-hijau text-white px-3 py-1.5 rounded-lg hover:bg-hijau-kuat">
+                                <x-ikon.unduh /> Unduh
                             </a>
                         @endunless
                         @if (auth()->user()->isAdministrator())
-                            <form method="POST" action="{{ route('peta.destroy', $peta) }}"
-                                  onsubmit="return confirm('Hapus peta ini?')">
-                                @csrf @method('DELETE')
-                                <button class="text-xs text-bahaya hover:underline">Hapus</button>
-                            </form>
+                            <button type="button" title="Hapus" aria-label="Hapus peta {{ $peta->idsubsls ?? $peta->nama_file }}"
+                                    data-url="{{ route('peta.destroy', $peta) }}" data-kode="{{ $peta->idsubsls ?? $peta->nama_file }}"
+                                    data-periode="{{ $peta->periode }}" @click="hapus = { ...$el.dataset }"
+                                    class="ml-auto inline-flex items-center justify-center w-8 h-8 rounded-lg text-bahaya hover:bg-bahaya-latar focus-visible:bg-bahaya-latar focus-visible:outline-2 focus-visible:outline-bahaya">
+                                <x-ikon.sampah class="w-5 h-5" />
+                            </button>
                         @endif
                     </div>
                 </div>
@@ -113,7 +114,7 @@
         <div class="bg-permukaan rounded-xl max-w-4xl w-full p-4">
             <div class="flex justify-between items-center mb-3">
                 <h3 class="font-semibold text-teks" x-text="modalTitle"></h3>
-                <button @click="modalOpen = false" class="text-teks-2 hover:text-teks text-xl">&times;</button>
+                <button type="button" @click="modalOpen = false" aria-label="Tutup" title="Tutup" class="p-1 text-teks-2 hover:text-teks"><x-ikon.x class="w-5 h-5" /></button>
             </div>
             <template x-if="modalOpen && !modalPdf">
                 <img :src="modalSrc" :alt="modalTitle" class="w-full max-h-[75vh] object-contain rounded-lg">
@@ -124,50 +125,30 @@
         </div>
     </div>
 
-    {{-- Modal upload peta (admin) --}}
     @if (auth()->user()->isAdministrator())
-        <div x-show="uploadOpen" x-cloak
-             class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-             @click.self="uploadOpen = false">
-            <div class="bg-permukaan rounded-xl max-w-md w-full p-6">
-                <h3 class="font-semibold text-teks mb-4">Unggah Peta Wilkerstat</h3>
-                <form method="POST" action="{{ route('peta.store') }}" enctype="multipart/form-data" class="space-y-3">
-                    @csrf
-                    <div>
-                        <label class="block text-sm text-teks-2 mb-1">Nama Kegiatan</label>
-                        <input type="text" name="nama_kegiatan" placeholder="contoh: SE2026"
-                               class="w-full border rounded-lg px-3 py-2 text-sm">
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-sm text-teks-2 mb-1">Tahun</label>
-                            <input type="number" name="tahun" value="{{ old('tahun', $periode?->tahun ?? date('Y')) }}" required
-                                   class="w-full border rounded-lg px-3 py-2 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-sm text-teks-2 mb-1">Semester</label>
-                            <select name="semester" required class="w-full border rounded-lg px-3 py-2 text-sm">
-                                @foreach (['1', '2'] as $smt)
-                                    <option value="{{ $smt }}" @selected(old('semester', $periode?->semester) == $smt)>{{ $smt }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-sm text-teks-2 mb-1">File Peta (JPG/PNG/PDF)</label>
-                        <input type="file" name="file_peta" required accept=".jpg,.jpeg,.png,.pdf" class="w-full text-sm">
-                        <p class="text-xs text-teks-2 mt-1">
-                            Nama file harus diawali kode SubSLS 16 digit, contoh <code>9203140001000100_WSS.jpg</code>.
-                            Peta dengan kode dan periode yang sama akan digantikan.
-                        </p>
-                    </div>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="uploadOpen = false" class="px-4 py-2 text-sm rounded-lg border">Batal</button>
-                        <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-aksen text-white hover:bg-aksen-kuat">Simpan</button>
+        {{-- Modal konfirmasi hapus --}}
+        <template x-if="hapus">
+            <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+                 @click.self="hapus = null" @keydown.escape.window="hapus = null">
+                <form method="POST" :action="hapus.url" role="alertdialog" aria-modal="true" aria-labelledby="hapus-judul" aria-describedby="hapus-isi"
+                      class="bg-permukaan rounded-xl max-w-md w-full p-6">
+                    @csrf @method('DELETE')
+                    <h3 id="hapus-judul" class="font-semibold text-teks mb-2">Hapus peta?</h3>
+                    <p id="hapus-isi" class="text-sm text-teks-2 mb-6">
+                        Peta <span class="font-mono text-teks" x-text="hapus.kode"></span> periode <span class="text-teks" x-text="hapus.periode"></span>
+                        akan dihapus. Berkas peta dihapus permanen dan tidak bisa dikembalikan.
+                    </p>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" x-init="$nextTick(() => $el.focus())" @click="hapus = null" class="px-4 py-2 text-sm rounded-lg border">Batal</button>
+                        <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-red-700 text-white hover:bg-red-800">
+                            <x-ikon.sampah /> Hapus
+                        </button>
                     </div>
                 </form>
             </div>
-        </div>
+        </template>
+
+        @include('peta.partials.unggah')
     @endif
 
     @unless (auth()->user()->isViewer())

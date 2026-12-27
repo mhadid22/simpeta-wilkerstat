@@ -14,7 +14,6 @@ class PetaWilkerstat extends Model
         'wilayah_id',
         'master_sub_sls_id',
         'idsubsls',
-        'nama_kegiatan',
         'nama_file',
         'path_file',
         'jenis_file',
@@ -36,6 +35,12 @@ class PetaWilkerstat extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    /** Contoh: 2026 · Semester 1 */
+    public function getPeriodeAttribute(): string
+    {
+        return "{$this->tahun} · Semester {$this->semester}";
     }
 
     /** Parameter v berubah saat peta diganti, supaya browser tidak memakai gambar lama dari cache. */

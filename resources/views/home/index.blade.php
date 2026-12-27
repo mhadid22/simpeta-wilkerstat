@@ -138,7 +138,7 @@
                 <div>
                     <p class="font-medium text-teks">{{ $peta->wilayah->nama_wilayah }}</p>
                     <p class="text-xs text-teks-2">
-                        {{ $peta->nama_kegiatan ?? 'Umum' }} · Tahun {{ $peta->tahun }} Semester {{ $peta->semester }}
+                        {{ $peta->periode }}
                         · diunggah oleh {{ $peta->uploader?->name ?? '-' }}
                     </p>
                 </div>

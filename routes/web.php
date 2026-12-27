@@ -39,7 +39,9 @@ Route::middleware('auth')->group(function () {
     Route::prefix('peta-wilkerstat')->name('peta.')->group(function () {
         Route::get('/', [PetaWilkerstatController::class, 'index'])->name('index');
         Route::post('/', [PetaWilkerstatController::class, 'store'])
-            ->middleware('role:administrator')->name('store');
+            ->middleware(['role:administrator', 'throttle:unggah-peta'])->name('store');
+        Route::post('/unggah/periksa', [PetaWilkerstatController::class, 'periksa'])
+            ->middleware('role:administrator')->name('unggah.periksa');
 
         Route::middleware('role:administrator,operator')->group(function () {
             Route::get('/batch/template', [BatchPetaController::class, 'template'])->name('batch.template');

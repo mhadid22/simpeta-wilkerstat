@@ -560,12 +560,17 @@ class MasterTest extends TestCase
 
         foreach ([$login, $this->get(route('home'))] as $halaman) {
             $halaman->assertSee('terapkanTema')->assertSee('data-tema-pilih="sistem"', false)->assertSee('atlas-favicon.svg');
-            preg_match_all('#(?:src|href)="http://[^/"]+(/branding/[^"]+)"#', $halaman->content(), $m);
+            preg_match_all('#(?:src|href)="http://[^/"]+(/branding/[^"?]+)(?:\?v=\d+)?"#', $halaman->content(), $m);
             $this->assertNotEmpty($m[1]);
+            // Semua ikon tab memakai asset() dan berversi supaya cache favicon browser ikut diperbarui
+            $this->assertSame(8, preg_match_all('#<link rel="(?:apple-touch-)?icon"[^>]* href="http://[^"]+\?v=\d+"#', $halaman->content()));
+            $this->assertDoesNotMatchRegularExpression('/[\x{2600}-\x{27BF}\x{1F000}-\x{1FAFF}]/u', $halaman->content());
             foreach ($m[1] as $berkas) {
                 $this->assertFileExists(public_path($berkas));
             }
         }
         $this->assertGreaterThan(0, filesize(public_path('favicon.ico')));
+        $login->assertSee('light/atlas-logo.svg')->assertSee('dark/atlas-logo-dark.svg')
+            ->assertDontSee('atlas-symbol')->assertDontSee('Satu Pusat');
     }
 }

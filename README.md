@@ -27,7 +27,9 @@ Saat mengubah tampilan, jalankan `npm run dev` di terminal lain. Hasil build (`p
 disimpan di Git, jadi `npm run build` wajib dijalankan di setiap komputer atau server.
 
 Batas PHP di server: `upload_max_filesize` minimal 20M dan `post_max_size` minimal 25M, karena satu peta
-berukuran 2-4 MB sedangkan bawaan PHP hanya 2M.
+berukuran 2-4 MB sedangkan bawaan PHP hanya 2M. Nilai itu juga cukup untuk unggah massal, karena browser mengirim
+satu berkas per permintaan. Bila batas PHP lebih kecil dari 20 MB, form unggah mengikuti batas PHP dan menolak berkas
+yang lebih besar sebelum dikirim.
 
 ### Memperbarui instalasi SIMPETA yang sudah ada
 
@@ -40,6 +42,7 @@ Nama database, akun MySQL, dan variabel `SIMPETA_ADMIN_*` tidak berubah.
 
 4. Migration juga menghapus tabel `sampel_kegiatans`, yang tidak dipakai lagi. Pastikan isinya kosong
    (`select count(*) from sampel_kegiatans`) sebelum menjalankannya.
+5. Migration batch 4 menghapus kolom `nama_kegiatan` dari `peta_wilkerstats` beserta isinya (mis. `WSS`).
 
 ## 2. Menjalankan test
 
@@ -136,8 +139,33 @@ admin) lalu jalankan ulang `import:wilkerstat` jika ditaruh di folder tersebut.
 
 Baris yang tidak sah dilewati dengan peringatan.
 
-Peta yang diunggah lewat halaman Peta Wilkerstat memakai pola nama yang sama. Peta dengan kode dan periode
-yang sama digantikan.
+### Unggah Peta massal
+
+Khusus Administrator, di halaman Peta Wilkerstat:
+
+1. Klik **Unggah Peta**, lalu pilih Tahun dan Semester. Satu periode berlaku untuk semua berkas yang dipilih.
+2. Pilih atau seret berkas JPG, PNG, atau PDF. Nama file harus diawali kode SubSLS 16 digit, contoh
+   `9203140001000100_WSS.jpg`.
+3. Klik **Periksa Berkas**. Baru nama dan ukuran berkas yang dikirim, dan tiap berkas mendapat status:
+
+   | Status | Arti |
+   |---|---|
+   | Baru | Belum ada peta untuk kode itu pada periode yang dipilih |
+   | Akan menimpa | Peta lama dan thumbnail-nya dihapus permanen; perlu persetujuan lewat kotak centang |
+   | Diabaikan | Kode tidak ada di Master SubSLS pada periode itu. Periode lain tidak dicari |
+   | Ditolak | Nama, format, atau ukuran tidak sesuai, atau kodenya ganda di daftar yang sama |
+
+4. Klik **Unggah**. Berkas dikirim satu per satu. Yang gagal tidak menghentikan yang lain dan bisa dicoba lagi.
+   **Batal** menghentikan antrean setelah berkas yang sedang dikirim selesai; yang sudah terkirim tetap tersimpan.
+
+Unggah Master SubSLS suatu periode sebelum mengunggah petanya. Batasnya diatur lewat `.env` (`config/atlas.php`):
+
+| Variabel | Bawaan | Batas |
+|---|---|---|
+| `UNGGAH_PETA_MAKS_BERKAS` | 50 | Berkas per gelombang |
+| `UNGGAH_PETA_MAKS_MB` | 20 | MB per berkas; bila dinaikkan, naikkan juga batas PHP |
+| `UNGGAH_PETA_MAKS_TOTAL_MB` | 250 | Total MB per gelombang |
+| `UNGGAH_PETA_PER_MENIT` | 60 | Berkas per menit per pengguna; di atas itu browser menunggu sendiri lalu melanjutkan |
 
 ### Unduh Batch Peta
 
@@ -218,6 +246,16 @@ di `localStorage` browser.
 
 **Logo ATLAS** ada di `public/branding/atlas/`. Di `atlas-logo-dark.svg`, warna simbol disamakan dengan
 `atlas-symbol-dark.svg` karena versi aslinya tidak terbaca di latar gelap.
+
+**Favicon** dimuat di `resources/views/partials/tema.blade.php`. URL-nya memuat versi dari waktu ubah berkas, jadi browser
+mengambil ulang ikon yang diganti. Bila tab masih menampilkan ikon lama, tutup tab itu dan hapus cache situs sekali.
+
+**Ikon** memakai [Lucide](https://lucide.dev) 1.96.0 (lisensi ISC, sebagian ikon dari Feather berlisensi MIT), disalin
+sebagai komponen Blade di `resources/views/components/ikon/`. Contoh: `<x-ikon.unduh class="w-5 h-5" />`. Warnanya mengikuti
+teks di sekitarnya, dan ukuran bawaannya `w-4 h-4`. Teks lisensinya ada di `LICENSE-lucide.txt` di folder yang sama.
+
+**Komponen isian bersama**: `<x-pilih-berkas>` (pilih berkas dengan seret-dan-lepas) dan `<x-pilih-cari>` (dropdown dengan
+pencarian). Skripnya dimuat lewat `app.js`.
 
 ## 6. Saran Isi Halaman Beranda
 

@@ -6,7 +6,8 @@ const tombol = document.getElementById('intip-sandi');
 function tampil(terlihat) {
     isian.type = terlihat ? 'text' : 'password';
     tombol.setAttribute('aria-pressed', terlihat);
-    tombol.setAttribute('aria-label', terlihat ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    tombol.title = terlihat ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+    tombol.setAttribute('aria-label', tombol.title);
 }
 
 tombol.addEventListener('mousedown', (e) => e.preventDefault()); // kursor tetap di kolom isian
