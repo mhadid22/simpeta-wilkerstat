@@ -29,7 +29,8 @@ window.Alpine.data('unggahMaster', () => ({
 
     get adaPerubahan() {
         const r = this.hasil.ringkasan;
-        return r.baru + r.berubah + r.hapus > 0;
+        // Isi SubSLS bisa sama walau desanya berbeda, misalnya jumlah SLS yang perlu dihitung ulang
+        return [r.baru, r.berubah, r.hapus, r.desa_baru, r.desa_berubah, r.desa_hapus].some((n) => n > 0);
     },
 
     async kirim(form) {

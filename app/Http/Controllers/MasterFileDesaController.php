@@ -14,7 +14,15 @@ class MasterFileDesaController extends Controller
 {
     public function index(Request $request): View
     {
-        return view('mfd.index', PeriodeMaster::dariRequest($request));
+        $periode = PeriodeMaster::dariRequest($request);
+
+        // Hanya administrator yang bisa menindaklanjutinya dengan mengunggah file MFD
+        $tanpaStatus = $request->user()->isAdministrator()
+            ? MasterFileDesa::where('tahun', $periode['tahun'])->where('semester', $periode['semester'])
+                ->where(fn ($q) => $q->whereNull('status_desa')->orWhereNull('status_pem'))->count()
+            : 0;
+
+        return view('mfd.index', $periode + compact('tanpaStatus'));
     }
 
     /**
@@ -23,7 +31,7 @@ class MasterFileDesaController extends Controller
     public function data(Request $request): JsonResponse
     {
         $query = MasterFileDesa::query()
-            ->select(['iddesa', 'nmkec', 'nmdesa', 'jml_sls', 'jml_nonsls', 'jml_subsls'])
+            ->select(['iddesa', 'nmkec', 'nmdesa', 'status_desa', 'status_pem', 'jml_sls', 'jml_nonsls', 'jml_subsls'])
             ->where('tahun', $request->integer('tahun'))
             ->where('semester', (string) $request->string('semester'));
 
@@ -31,6 +39,8 @@ class MasterFileDesaController extends Controller
             'iddesa' => 'iddesa',
             'kecamatan' => TabelMaster::sqlLabel('iddesa', 5, 3, 'nmkec'),
             'desa' => TabelMaster::sqlLabel('iddesa', 8, 3, 'nmdesa'),
+            'status_desa' => 'status_desa',
+            'status_pem' => 'status_pem',
         ], ['jml_sls', 'jml_nonsls', 'jml_subsls'])
             ->addColumn('kecamatan', fn (MasterFileDesa $m) => LabelKode::kecamatan($m->iddesa, $m->nmkec))
             ->addColumn('desa', fn (MasterFileDesa $m) => LabelKode::desa($m->iddesa, $m->nmdesa))

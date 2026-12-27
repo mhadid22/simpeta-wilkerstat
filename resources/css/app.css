@@ -24,6 +24,9 @@
     --bahaya-latar: #fdeceb;
     --peringatan: #855000;
     --peringatan-latar: #fff3d9;
+    --tabel-baris: #ffffff;
+    --tabel-baris-selang: #e5e7eb;
+    --tabel-baris-sorot: #cfe0f2;
 }
 
 :root.dark {
@@ -43,6 +46,9 @@
     --bahaya-latar: #421a1c;
     --peringatan: #f7c463;
     --peringatan-latar: #3b2b0c;
+    --tabel-baris: #0b223b;
+    --tabel-baris-selang: #102c4a;
+    --tabel-baris-sorot: #1d4570;
 }
 
 @theme inline {
@@ -101,4 +107,28 @@ html:root:root .dataTables_wrapper .dataTables_length select {
     background-color: var(--permukaan);
     border-color: var(--garis);
     border-radius: 0.5rem;
+}
+
+/* Baris selang-seling. Memakai :nth-child, bukan kelas .odd/.even, agar tetap benar setelah digambar ulang.
+   Warna bawaan DataTables (stripe, sorting_1) berupa box-shadow di sel, jadi dimatikan. */
+html:root:root table.dataTable > tbody > tr {
+    background-color: var(--tabel-baris);
+
+    &:nth-child(even) {
+        background-color: var(--tabel-baris-selang);
+    }
+
+    &:hover {
+        background-color: var(--tabel-baris-sorot);
+    }
+
+    > * {
+        box-shadow: none;
+        border-top: 1px solid var(--garis);
+    }
+
+    > .kolom-aksi {
+        padding-block: 0.25rem;
+        text-align: center;
+    }
 }

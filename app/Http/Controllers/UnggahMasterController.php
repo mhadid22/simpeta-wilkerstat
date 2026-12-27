@@ -28,19 +28,21 @@ class UnggahMasterController extends Controller
             ],
         );
 
+        $import = ImportMaster::untuk($jenis);
         $file = $request->file('file');
-        [$tahun, $semester] = ImportMaster::periodeDariNama($jenis, $file->getClientOriginalName());
+        [$tahun, $semester] = $import->periodeDariNama($file->getClientOriginalName());
 
-        if ($jenis === ImportMaster::SUBSLS && ! ImportMaster::periodeAda(ImportMaster::MFD, $tahun, $semester)) {
-            BacaExcel::tolak('Unggah file MFD periode ini lebih dulu.');
+        if ($jenis === ImportMaster::MFD && ! ImportMaster::untuk(ImportMaster::SUBSLS)->periodeAda($tahun, $semester)) {
+            BacaExcel::tolak('Unggah file Master SubSLS periode ini lebih dulu.');
         }
 
         $isi = ImportMaster::baca($file->getRealPath());
-        ImportMaster::pastikanSesuaiNama($jenis, $isi, $tahun, $semester);
+        $import->pastikanKolom($isi['kolom']);
+        $import->pastikanSesuaiNama($isi['baris'], $tahun, $semester);
 
-        ['periode' => $periode, 'ditolak' => $ditolak] = ImportMaster::susun($jenis, $isi['baris']);
+        ['periode' => $periode, 'ditolak' => $ditolak, 'sel_kosong' => $selKosong] = $import->susun($isi['baris']);
         $baris = $periode["{$tahun}_{$semester}"] ?? [];
-        $ringkasan = ImportMaster::ringkas($jenis, $tahun, $semester, $baris);
+        $ringkasan = $import->ringkas($tahun, $semester, $baris);
         $token = null;
 
         // Baris yang ditolak akan dianggap tidak ada di file dan ikut terhapus, jadi file harus bersih dulu
@@ -56,8 +58,11 @@ class UnggahMasterController extends Controller
         return response()->json([
             'token' => $token,
             'periode' => "{$tahun} Semester {$semester}",
-            'sudah_ada' => ImportMaster::periodeAda($jenis, $tahun, $semester),
+            'sudah_ada' => $import->periodeAda($tahun, $semester),
+            'sel_kosong' => $selKosong,
             'ringkasan' => ['total' => count($isi['baris']), 'ditolak' => count($ditolak)] + $ringkasan,
+            'alasan' => collect($ditolak)->countBy('kelompok')->sortDesc()
+                ->map(fn ($jumlah, $kelompok) => compact('kelompok', 'jumlah'))->values(),
             'ditolak' => array_slice($ditolak, 0, 100),
         ]);
     }
@@ -70,28 +75,28 @@ class UnggahMasterController extends Controller
             ['setuju.accepted' => 'Centang pernyataan bahwa isi file sudah diperiksa.'],
         )['token'];
         $kunci = $this->kunci($request, $jenis, $token);
+        $import = ImportMaster::untuk($jenis);
 
         // Dua admin yang menerapkan bersamaan harus bergantian
-        $data = Cache::lock('unggah-master', 120)->block(15, function () use ($kunci, $jenis, $request) {
+        $data = Cache::lock('unggah-master', 120)->block(15, function () use ($kunci, $import, $request) {
             $data = Cache::get($kunci)
                 ?? throw ValidationException::withMessages(['token' => 'Hasil pemeriksaan sudah kedaluwarsa. Unggah ulang file.']);
             ['tahun' => $tahun, 'semester' => $semester, 'baris' => $baris] = $data;
 
-            if (ImportMaster::ringkas($jenis, $tahun, $semester, $baris) !== $data['ringkasan']
-                || ($jenis === ImportMaster::SUBSLS && ! ImportMaster::desaLengkap($tahun, $semester, $baris))) {
+            if ($import->ringkas($tahun, $semester, $baris) !== $data['ringkasan']) {
                 throw ValidationException::withMessages(['token' => 'Data di database berubah sejak pemeriksaan. Unggah ulang file untuk memeriksa lagi.']);
             }
 
-            ImportMaster::terapkan($jenis, $tahun, $semester, $baris, hapus: true, userId: $request->user()->id);
+            $import->terapkan($tahun, $semester, $baris, hapus: true, userId: $request->user()->id);
             Cache::forget($kunci);
 
             return Arr::except($data, 'baris') + ['jumlah' => count($baris)];
         });
 
-        ['baru' => $baru, 'berubah' => $berubah, 'hapus' => $hapus] = $data['ringkasan'];
-        $satuan = $jenis === ImportMaster::MFD ? 'desa' : 'SubSLS';
-        $request->session()->flash('status',
-            "{$data['tahun']} Semester {$data['semester']}, {$data['jumlah']} {$satuan}: {$baru} baru, {$berubah} berubah, {$hapus} dihapus.");
+        $r = $data['ringkasan'];
+        $request->session()->flash('status', "{$data['tahun']} Semester {$data['semester']}, ".($jenis === ImportMaster::MFD
+            ? "{$data['jumlah']} desa: {$r['berubah']} diperbarui, {$r['tetap']} tidak berubah."
+            : "{$data['jumlah']} SubSLS di {$r['desa']} desa: {$r['baru']} baru, {$r['berubah']} berubah, {$r['hapus']} dihapus."));
 
         return response()->json([
             'url' => route($jenis === ImportMaster::MFD ? 'mfd.index' : 'subsls.index', Arr::only($data, ['tahun', 'semester'])),

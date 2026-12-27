@@ -10,6 +10,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ImportWilkerstatData extends Command
 {
@@ -24,7 +25,7 @@ class ImportWilkerstatData extends Command
         {--subsls=database/imports/msubsls_25_2_9203.xlsx : Path file Excel Master SubSLS}
         {--peta=database/imports/peta : Folder berisi file JPG peta wilkerstat}
         {--periode= : Periode peta, contoh 2026_1 (bawaan: periode terbaru tiap SubSLS)}
-        {--hapus : Hapus MFD dan SubSLS periode itu yang tidak ada di file}';
+        {--hapus : Hapus desa dan SubSLS periode itu yang tidak ada di file SubSLS}';
 
     protected $description = 'Import data Master File Desa, Master SubSLS, dan peta JPG wilkerstat dari file BPS';
 
@@ -37,10 +38,17 @@ class ImportWilkerstatData extends Command
         }
 
         // Satu transaksi: jauh lebih sedikit commit, dan data tidak setengah masuk bila gagal
-        DB::transaction(function () {
-            $this->importMaster(ImportMaster::MFD, base_path($this->option('mfd')));
-            $this->importMaster(ImportMaster::SUBSLS, base_path($this->option('subsls')));
-        });
+        try {
+            DB::transaction(function () {
+                // SubSLS membentuk desa, MFD hanya melengkapinya
+                $this->importMaster(ImportMaster::SUBSLS, base_path($this->option('subsls')));
+                $this->importMaster(ImportMaster::MFD, base_path($this->option('mfd')));
+            });
+        } catch (ValidationException $e) {
+            $this->error($e->getMessage().' Tidak ada data master yang diubah.');
+
+            return self::FAILURE;
+        }
 
         $this->importPeta(base_path($this->option('peta')));
 
@@ -60,9 +68,11 @@ class ImportWilkerstatData extends Command
             return;
         }
 
-        $baris = ImportMaster::baca($path)['baris'];
+        $import = ImportMaster::untuk($jenis);
+        ['kolom' => $kolom, 'baris' => $baris] = ImportMaster::baca($path);
+        $import->pastikanKolom($kolom);
         $this->info("Mengimpor {$label}: ".count($baris).' baris...');
-        ['periode' => $periode, 'ditolak' => $ditolak] = ImportMaster::susun($jenis, $baris);
+        ['periode' => $periode, 'ditolak' => $ditolak] = $import->susun($baris);
 
         foreach ($ditolak as $d) {
             $this->warn("  Lewati {$satuan} {$d['kode']} (baris {$d['baris']}): {$d['alasan']}.");
@@ -70,15 +80,20 @@ class ImportWilkerstatData extends Command
 
         foreach ($periode as $kunci => $isi) {
             [$tahun, $semester] = ImportMaster::pecah($kunci);
-            $r = ImportMaster::ringkas($jenis, $tahun, $semester, $isi);
+            $r = $import->ringkas($tahun, $semester, $isi);
             // Baris yang ditolak tampak seperti tidak ada di file, jadi jangan menghapus apa pun
             $hapus = $this->option('hapus') && ! $ditolak;
 
-            ImportMaster::terapkan($jenis, $tahun, $semester, $isi, $hapus);
+            $import->terapkan($tahun, $semester, $isi, $hapus);
             $this->line("  {$tahun} Semester {$semester}: {$r['baru']} baru, {$r['berubah']} berubah, {$r['tetap']} tetap, ".($hapus ? $r['hapus'] : 0).' dihapus.');
 
-            if ($r['hapus'] && ! $hapus) {
-                $this->warn("  {$r['hapus']} baris di database tidak ada di file dan dibiarkan. ".($ditolak
+            if ($tanpaMfd = count($r['daftar_tanpa_mfd'] ?? [])) {
+                $this->warn("  {$tanpaMfd} desa di Master SubSLS tidak ada di file MFD, jadi statusnya tidak diperbarui.");
+            }
+
+            $sisa = $r['hapus'] + ($r['desa_hapus'] ?? 0);
+            if ($sisa && ! $hapus) {
+                $this->warn("  {$r['hapus']} SubSLS dan {$r['desa_hapus']} desa di database tidak ada di file dan dibiarkan. ".($ditolak
                     ? 'Perbaiki dulu baris yang dilewati, lalu gunakan --hapus.'
                     : 'Gunakan --hapus untuk menghapusnya.'));
             }

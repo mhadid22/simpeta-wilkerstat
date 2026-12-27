@@ -5,7 +5,7 @@
 <div x-data="{ addOpen: false }">
 
     <div class="flex items-center justify-between mb-6">
-        <h1 class="text-xl font-bold text-teks">Daftar Pengguna</h1>
+        <h2 class="text-xl font-bold text-teks">Daftar Pengguna</h2>
         <button @click="addOpen = true"
                 class="bg-aksen text-white rounded-lg px-4 py-2 text-sm hover:bg-aksen-kuat">
             + Tambah Pengguna

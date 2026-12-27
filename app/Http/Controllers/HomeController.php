@@ -5,37 +5,55 @@ namespace App\Http\Controllers;
 use App\Models\PetaWilkerstat;
 use App\Support\LabelKode;
 use App\Support\PeriodeMaster;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class HomeController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        // Semua angka memakai periode terbaru; menjumlahkan lintas semester akan melipatgandakan desa
-        $periode = PeriodeMaster::semua()->first();
-        $kecamatan = $periode ? $this->kelengkapan($periode->tahun, $periode->semester) : collect();
+        // Semua angka memakai satu periode; menjumlahkan lintas semester akan melipatgandakan desa
+        $semuaPeriode = PeriodeMaster::kelengkapan();
+        $periode = $this->pilihPeriode($request, $semuaPeriode);
+        $kecamatan = $periode?->subsls ? $this->kelengkapan($periode->tahun, $periode->semester) : collect();
 
         $stats = [
             'kecamatan'      => $kecamatan->count(),
             'desa'           => $kecamatan->sum('desa'),
-            'subsls'         => $kecamatan->sum('subsls'),
-            'subsls_berpeta' => $kecamatan->sum('berpeta'),
-            'peta'           => $periode
-                ? PetaWilkerstat::where('tahun', $periode->tahun)->where('semester', $periode->semester)->count()
-                : 0,
+            'subsls'         => $periode->subsls ?? 0,
+            'subsls_berpeta' => $periode->berpeta ?? 0,
+            'peta'           => $periode->peta ?? 0,
+            'persen'         => $periode->persen ?? 0,
         ];
 
-        $stats['persen'] = $this->persen($stats['subsls_berpeta'], $stats['subsls']);
+        // Peta yang terakhir diunggah pada periode ini, sebagai info "apa yang baru" di beranda
+        $petaTerbaru = $periode
+            ? PetaWilkerstat::with('wilayah:id,nama_wilayah', 'uploader:id,name')
+                ->where('tahun', $periode->tahun)->where('semester', $periode->semester)
+                ->latest()->limit(5)->get()
+            : collect();
 
-        // Peta yang terakhir diunggah, sebagai info "apa yang baru" di beranda
-        $petaTerbaru = PetaWilkerstat::with('wilayah:id,nama_wilayah', 'uploader:id,name')
-            ->latest()
-            ->limit(5)
-            ->get();
+        return view('home.index', compact('semuaPeriode', 'periode', 'kecamatan', 'stats', 'petaTerbaru') + [
+            'tahunOptions' => $semuaPeriode->pluck('tahun')->unique()->values(),
+            'semesterOptions' => $semuaPeriode->where('tahun', $periode?->tahun)->pluck('semester')->sort()->values(),
+        ]);
+    }
 
-        return view('home.index', compact('periode', 'kecamatan', 'stats', 'petaTerbaru'));
+    /**
+     * Periode dari ?tahun=&semester=. Tahun saja berarti semester terbarunya; yang tidak dikenal
+     * kembali ke periode terbaru.
+     */
+    private function pilihPeriode(Request $request, Collection $semua): ?object
+    {
+        ['tahun' => $tahun, 'semester' => $semester] = array_map(
+            fn ($v) => is_string($v) ? $v : '',
+            ['tahun' => $request->query('tahun'), 'semester' => $request->query('semester')],
+        );
+
+        return $semester === '' ? $semua->firstWhere('tahun', $tahun) ?? $semua->first()
+            : $semua["{$tahun}_{$semester}"] ?? $semua->first();
     }
 
     /**
@@ -57,12 +75,7 @@ class HomeController extends Controller
             ->get()
             ->each(function ($k) {
                 $k->label = LabelKode::kecamatan($k->kode, $k->nama);
-                $k->persen = $this->persen($k->berpeta, $k->subsls);
+                $k->persen = PeriodeMaster::persen($k->berpeta, $k->subsls);
             });
-    }
-
-    private function persen(int $bagian, int $total): float
-    {
-        return $total ? round($bagian / $total * 100, 1) : 0;
     }
 }

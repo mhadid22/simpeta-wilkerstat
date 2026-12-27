@@ -3,6 +3,7 @@ import './unggah-master.js';
 
 const elemen = document.getElementById('subsls-table');
 const JUMLAH = JSON.parse(elemen.dataset.jumlah);
+const ikonUbah = document.getElementById('ikon-ubah')?.innerHTML; // hanya ada untuk administrator
 const columns = [
     { data: 'idsubsls' },
     { data: 'kecamatan' },
@@ -18,7 +19,11 @@ if (elemen.dataset.admin === '1') {
         data: 'id',
         orderable: false,
         searchable: false,
-        render: () => '<button type="button" data-ubah class="text-xs text-tautan hover:underline">Ubah</button>',
+        className: 'kolom-aksi',
+        render: (_, jenis, baris) => {
+            const label = `Ubah ${String(baris.idsubsls).replace(/\D/g, '')}`;
+            return `<button type="button" data-ubah title="Ubah" aria-label="${label}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-tautan hover:bg-tautan/15 focus-visible:outline-2 focus-visible:outline-tautan">${ikonUbah}</button>`;
+        },
     });
 }
 

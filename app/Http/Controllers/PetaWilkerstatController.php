@@ -19,8 +19,16 @@ class PetaWilkerstatController extends Controller
     {
         $filter = new FilterWilayah($request);
 
+        // Periode opsional, contoh ?periode=2026_1. Yang belum punya peta tetap sah dan hasilnya kosong
+        $dipilih = $request->query('periode');
+        $dipilih = is_string($dipilih) && preg_match('/^\d{4}_[12]$/D', $dipilih) ? $dipilih : null;
+        $periodeOptions = PetaWilkerstat::select('tahun', 'semester')->distinct()->toBase()->get()
+            ->map(fn ($p) => "{$p->tahun}_{$p->semester}")->push($dipilih)->filter()->unique()->sortDesc()
+            ->mapWithKeys(fn ($p) => [$p => str_replace('_', ' Semester ', $p)]);
+
         $petaList = $filter->awalan === '' ? null : PetaWilkerstat::with('wilayah:id,nama_wilayah')
             ->tap($filter->terapkan(...))
+            ->when($dipilih, fn ($q) => $q->where(array_combine(['tahun', 'semester'], explode('_', $dipilih))))
             ->orderBy('idsubsls')
             ->orderByDesc('tahun')->orderByDesc('semester')->orderByDesc('id')
             ->paginate(config('atlas.peta_per_halaman'))
@@ -29,7 +37,7 @@ class PetaWilkerstatController extends Controller
         // Isian awal form unggah
         $periode = MasterFileDesa::orderByDesc('tahun')->orderByDesc('semester')->first(['tahun', 'semester']);
 
-        return view('peta.index', compact('filter', 'petaList', 'periode'));
+        return view('peta.index', compact('filter', 'petaList', 'periode', 'periodeOptions', 'dipilih'));
     }
 
     /**

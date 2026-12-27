@@ -13,6 +13,13 @@ class MasterSubSls extends Model
         'jumlah_kk', 'jumlah_bstt', 'jumlah_bsbtt', 'jumlah_bsttk', 'jumlah_bku', 'jumlah_usaha', 'jumlah_muatan',
     ];
 
+    public const SLS = 'SLS';
+
+    /** Nilai sah kolom jenis. Selain SLS semuanya NonSLS; NONSLS tanpa rincian berasal dari periode 2025. */
+    public const JENIS = [
+        self::SLS, 'NONSLS_PEMUKIMAN', 'NONSLS_BUKAN_PEMUKIMAN', 'NONSLS_PERTANIAN', 'NONSLS_BUKAN_PERTANIAN', 'NONSLS',
+    ];
+
     public const MAKS_JUMLAH = 1_000_000;
 
     protected $table = 'master_sub_sls';
